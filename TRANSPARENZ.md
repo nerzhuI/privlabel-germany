@@ -1,0 +1,85 @@
+# Transparenz: Welche Daten Privlabel Germany speichert
+
+Dieser Quellcode ist öffentlich, damit jede und jeder nachprüfen kann, was mit den Daten einer Bestellung passiert.
+Zu jeder Aussage steht die Stelle im Code, an der man es nachlesen kann.
+
+## Kurz gesagt
+
+- **Kein Kundenkonto, kein Tracking, keine Werbung, keine Analyse-Dienste.** Es werden keine Skripte von Dritten
+  geladen; Schriften und Bilder kommen vom eigenen Server.
+- **Kunden bekommen keine Cookies.** Das einzige Cookie ist die Anmeldung im Admin-Bereich (`src/lib/adminAuth.ts`).
+- **Gespeichert wird nur, was für den Versand nötig ist**, und zwar so lange, bis die Bestellung gelöscht wird.
+- **Jede Bestellung kann vom Kunden selbst vollständig gelöscht werden**, ohne Begründung und ohne Rückfrage
+  (Knopf „Bestellung löschen“ auf der Bestellseite, `src/lib/deleteOrder.ts`).
+
+## Was zu einer Bestellung gespeichert wird
+
+Datenmodell: `prisma/schema.prisma`, Modell `Order`.
+
+| Daten | Warum | Pflicht? |
+|---|---|---|
+| Produkt und Preis | Bestellung und Abrechnung | ja |
+| Empfänger (Name, Adresse bzw. Packstation und Postnummer) | steht auf dem Label, geht an DHL | ja |
+| Eigener Absender | nur wenn der Kunde einen angibt, steht dann auf dem Label | nein |
+| E-Mail-Adresse | nur wenn angegeben: Benachrichtigungen (siehe unten) | nein |
+| Zahlart und Zahlungsreferenz (z. B. PayPal-Order-ID) | Zuordnung der Zahlung | ja |
+| Sendungsnummer und Label-Datei | damit der Kunde das Label herunterladen kann | ja |
+| Bestellprotokoll (`OrderEvent`) | Ablauf: angelegt, bezahlt, Label erstellt … – ohne Adressen | ja |
+| Support-Anfragen | nur wenn der Kunde schreibt | nein |
+
+Nicht gespeichert werden u. a.: IP-Adressen zu Bestellungen, Browser-Daten, Zahlungsdaten wie Kartennummern
+(die gibt der Kunde direkt bei PayPal ein), Passwörter von Kunden (es gibt keine Kundenkonten).
+
+Der Zugang zur Bestellung ist ein zufälliger, nicht erratbarer Link (24 Byte, `src/app/actions.ts`). Wer den Link
+hat, kann die Bestellung sehen und löschen; deshalb wird er nirgendwohin mitgeschickt
+(`Referrer-Policy: no-referrer` in `next.config.ts`) und von Suchmaschinen nicht erfasst (`noindex`).
+
+## Löschen
+
+`src/lib/deleteOrder.ts` entfernt auf Knopfdruck:
+
+- die Bestellung mit allen Feldern aus der Tabelle oben,
+- das komplette Bestellprotokoll,
+- alle Support-Anfragen und Nachrichten zu dieser Bestellung,
+- die Label-Datei,
+- die Zuordnung in einem Sammelauftrag.
+
+Es bleibt keine Kopie und kein „anonymisierter Beleg“ zurück. Sammel-PDFs von DHL, auf denen mehrere Labels stehen,
+werden gelöscht, sobald der Sammelauftrag abgeschlossen ist (`src/lib/batches.ts`). In SQLite wird zusätzlich
+`secure_delete` verwendet, damit gelöschte Daten nicht in freien Bereichen der Datei lesbar bleiben.
+
+Nicht in der Hand dieses Shops liegen Daten, die bereits bei Dritten sind (siehe nächster Abschnitt), z. B. das
+gekaufte Label bei DHL oder die Zahlung bei PayPal.
+
+## Was an wen geht
+
+| Empfänger | Welche Daten | Code |
+|---|---|---|
+| DHL / Deutsche Post | Empfänger, Absender (Standard: unsere Firma), Produkt – nötig für das Label | `src/lib/dhlCsv.ts` |
+| PayPal | nur Betrag und Bestell-ID; keine Adresse, keine E-Mail | `src/lib/payments/paypal.ts` |
+| BTCPay Server (selbst betrieben) | nur Betrag und Bestell-ID | `src/lib/payments/btcpay.ts` |
+| E-Mail-Anbieter (SMTP) | E-Mail-Adresse und Inhalt der Benachrichtigung, nur wenn der Kunde eine E-Mail angegeben hat | `src/lib/mail.ts` |
+
+## E-Mails
+
+Nur wenn der Kunde eine E-Mail-Adresse angibt (`src/lib/notify.ts`, `src/lib/reminders.ts`):
+Zahlung eingegangen, Label fertig, Antwort vom Support und einmalig eine Zahlungserinnerung, falls nach einigen
+Minuten noch nicht bezahlt wurde. Name und Adresse stehen in keiner Mail. Mails an den Betreiber enthalten nur
+Produkt, Preis und einen Link in den Admin-Bereich, keine Kundendaten. Fehlermeldungen von Mailservern werden vor dem
+Protokollieren um E-Mail-Adressen bereinigt.
+
+## Was der Server kurzzeitig im Speicher hat
+
+Zum Schutz vor Missbrauch (Passwort-Raten, Massenbestellungen) zählt der Server Versuche pro IP-Adresse
+(`src/lib/rateLimit.ts`). Diese Zähler liegen nur im Arbeitsspeicher, verfallen nach 15 bis 60 Minuten und werden
+nicht gespeichert.
+
+## Grenzen dieser Transparenz
+
+Der veröffentlichte Code zeigt, wie der Shop gebaut ist. Dass auf dem Server genau dieser Stand läuft, lässt sich von
+außen nicht technisch beweisen. Server-Konfiguration und Zugangsdaten sind aus Sicherheitsgründen nicht
+veröffentlicht.
+
+## Rechtliches
+
+Der Code wird ausschließlich zur Einsicht veröffentlicht. Es wird keine Lizenz erteilt; alle Rechte vorbehalten.

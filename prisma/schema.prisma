@@ -1,0 +1,129 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+// Entwicklung: SQLite. Für Produktion auf "postgresql" umstellen.
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Order {
+  id              String   @id @default(cuid())
+  // Geheimer Token für den Bestell-Link (ersetzt ein Kundenkonto)
+  publicToken     String   @unique
+  email           String?
+  productCode     String
+  priceCents      Int
+  // Empfängeradresse als JSON (DHL braucht sie für jede Sendung)
+  recipientJson   String
+  // Eigener Absender als JSON; null = unsere Firma (SHIPPER_* aus .env)
+  senderJson      String?
+  // PENDING_PAYMENT | PAID | FULFILLED | FAILED | CANCELLED
+  status          String   @default("PENDING_PAYMENT")
+  paymentProvider String
+  paymentRef      String?
+  // Externe Zahlseite (z. B. BTCPay-Rechnung), damit der Kunde später weiterzahlen kann
+  paymentUrl      String?
+  shippingProvider String?
+  shipmentNo      String?  @unique
+  labelPath       String?
+  errorMessage    String?
+  // Zahlungserinnerung per E-Mail verschickt (höchstens einmal)
+  reminderSentAt  DateTime?
+  // Sammelauftrag für die DHL Online Frankierung (CSV-Import) und Position darin
+  batchId         String?
+  batch           LabelBatch? @relation(fields: [batchId], references: [id])
+  batchPos        Int?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  events          OrderEvent[]
+  tickets         SupportTicket[]
+
+  @@index([email])
+  @@index([batchId])
+}
+
+// Sammelauftrag: bis zu 100 bezahlte Pakete, als CSV in die DHL Online Frankierung importiert.
+// Die gekauften Labels kommen als ein PDF zurück und werden hier den Bestellungen zugeordnet.
+model LabelBatch {
+  id        String   @id @default(cuid())
+  // PARCEL = Pakete & Päckchen, LETTER = Briefe & Warensendung (getrennt, eigene PDFs)
+  kind      String   @default("PARCEL")
+  // OPEN = CSV exportiert, Labels fehlen noch | DONE = alle Labels zugeordnet
+  status    String   @default("OPEN")
+  // Hochgeladenes Sammel-PDF von DHL (vor der Zuordnung)
+  pdfPath   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  orders    Order[]
+}
+
+// Support-Anfrage, optional an eine Bestellung gekoppelt.
+// Der Kunde erreicht sie über einen geheimen Link (oder über die Bestellseite).
+model SupportTicket {
+  id          String   @id @default(cuid())
+  publicToken String   @unique
+  orderId     String?
+  order       Order?   @relation(fields: [orderId], references: [id])
+  email       String?
+  subject     String
+  // OPEN = wartet auf uns, ANSWERED = wartet auf Kunde, CLOSED
+  status      String   @default("OPEN")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  messages    SupportMessage[]
+
+  @@index([status])
+  @@index([orderId])
+}
+
+model SupportMessage {
+  id        String        @id @default(cuid())
+  ticketId  String
+  ticket    SupportTicket @relation(fields: [ticketId], references: [id])
+  // CUSTOMER | ADMIN
+  author    String
+  body      String
+  createdAt DateTime      @default(now())
+
+  @@index([ticketId])
+}
+
+// Unveränderliches Protokoll: welche Sendungsnummer gehört zu welcher Bestellung/Zahlung.
+// Das ist die Dokumentation, die DHL verlangt.
+model OrderEvent {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id])
+  type      String
+  data      String?
+  createdAt DateTime @default(now())
+
+  @@index([orderId])
+}
+
+// Zugänge für den Admin-Bereich. Passwort nur als scrypt-Hash.
+model AdminUser {
+  id                 String    @id @default(cuid())
+  username           String    @unique
+  passwordHash       String
+  // true = beim nächsten Login muss ein neues Passwort gesetzt werden (Standardzugang, zurückgesetzte Passwörter)
+  mustChangePassword Boolean   @default(true)
+  // Wird bei Passwortwechsel erhöht und macht damit alle bestehenden Sitzungen ungültig
+  sessionVersion     Int       @default(0)
+  lastLoginAt        DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+}
+
+// Verteiler für Betreiber-Benachrichtigungen (Admin → Benachrichtigungen).
+// events: kommagetrennte Ereignis-Schlüssel aus src/lib/notify.ts, z. B. "ORDER_PAID,SUPPORT_MESSAGE"
+model NotificationRecipient {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  events    String   @default("")
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

@@ -1,0 +1,17 @@
+node_modules
+.next
+.next-test
+.git
+.claude
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+npm-debug.log*
+# lokale Daten und Testdateien gehören nicht ins Image
+prisma/*.db
+prisma/*.db-*
+storage
+dhl-csv-tests
+Dockerfile.server-original
+AGENTS.md

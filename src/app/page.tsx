@@ -1,0 +1,95 @@
+import { ArrowRight, CircleHelp, EyeOff, Radar, UserCheck } from "lucide-react";
+import Link from "next/link";
+import { HeroLogo } from "@/components/home/HeroLogo";
+import { HowItWorks } from "@/components/home/HowItWorks";
+import { ProductShowcase } from "@/components/home/ProductShowcase";
+import { ResultPreview } from "@/components/home/ResultPreview";
+import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
+import { delay } from "@/components/ui";
+import { PRODUCTS, formatPrice } from "@/lib/products";
+
+export const dynamic = "force-dynamic";
+
+const FEATURES = [
+  { icon: EyeOff, text: "Absender frei wählbar" },
+  { icon: Radar, text: "Pakete mit Tracking" },
+  { icon: UserCheck, text: "Von Hand geprüft" },
+];
+
+export default function Home() {
+  const fromPrice = formatPrice(Math.min(...PRODUCTS.map((x) => x.priceCents)));
+
+  return (
+    <>
+      <SiteHeader hideLogoWhileVisible="hero-logo" />
+
+      <main className="mx-auto max-w-6xl px-5 pb-24">
+        <section className="grid items-center gap-10 pb-8 pt-12 sm:pt-20 lg:grid-cols-[1fr_22rem]">
+          <HeroLogo />
+          <div className="max-w-3xl">
+            <span className="chip animate-fade-up">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-jade opacity-75" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-jade" />
+              </span>
+              Versand innerhalb Deutschlands
+            </span>
+            <h1 className="text-gradient mt-6 animate-fade-up text-4xl font-semibold leading-[1.05] tracking-tight sm:text-6xl" style={delay(80)}>
+              Pakete verschicken.
+              <br />
+              Ohne deine Daten.
+            </h1>
+            <p className="mt-5 max-w-xl animate-fade-up text-base text-mint/60 sm:text-lg" style={delay(160)}>
+              Du kaufst ein Original-Label von DHL für Paket, Päckchen oder Brief. Als Absender steht unsere
+              Firma auf der Sendung, nicht du. Oder du gibst einen eigenen Absender an.
+            </p>
+            <div className="mt-8 flex animate-fade-up flex-wrap gap-3" style={delay(220)}>
+              <Link href="/bestellen" className="btn-primary group">
+                Jetzt bestellen · ab {fromPrice}
+                <ArrowRight className="h-4 w-4 transition duration-300 group-hover:translate-x-1" />
+              </Link>
+              <a href="#ablauf" className="btn-secondary">
+                So funktioniert&apos;s
+              </a>
+            </div>
+            <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-sm text-mint/70">
+              {FEATURES.map(({ icon: Icon, text }, i) => (
+                <li key={text} className="flex animate-fade-up items-center gap-2" style={delay(300 + i * 70)}>
+                  <Icon className="h-4 w-4 text-jade" />
+                  {text}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        <HowItWorks />
+        <ProductShowcase />
+        <ResultPreview />
+
+        {/* Abschluss: klarer Übergang zum Bestellprozess */}
+        <section className="py-16">
+          <div className="card relative overflow-hidden p-8 text-center sm:p-12">
+            <span className="pointer-events-none absolute -top-24 left-1/2 h-48 w-[36rem] -translate-x-1/2 rounded-full bg-jade/25 blur-3xl" />
+            <h2 className="text-gradient relative text-3xl font-semibold tracking-tight sm:text-4xl">Bereit zum Verschicken?</h2>
+            <p className="relative mx-auto mt-3 max-w-xl text-mint/55">
+              In zwei Minuten bestellt. Nach dem Bezahlen erstellen wir dein Label und stellen es auf deiner Bestellseite bereit, ab {fromPrice}.
+            </p>
+            <div className="relative mt-8 flex flex-wrap justify-center gap-3">
+              <Link href="/bestellen" className="btn-primary group px-6">
+                Zur Bestellung
+                <ArrowRight className="h-4 w-4 transition duration-300 group-hover:translate-x-1" />
+              </Link>
+              <Link href="/faq" className="btn-secondary">
+                <CircleHelp className="h-4 w-4" />
+                Häufige Fragen
+              </Link>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <SiteFooter />
+    </>
+  );
+}
