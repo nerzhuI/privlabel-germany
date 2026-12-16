@@ -1,6 +1,7 @@
 import { ArrowRight, LifeBuoy, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { Brand } from "./Brand";
+import { TRANSPARENCY_URL } from "@/lib/site";
 
 const NAV = [
   { href: "/#ablauf", label: "So geht's" },
@@ -42,10 +43,13 @@ export function SiteFooter() {
           <ShieldCheck className="h-4 w-4 text-jade" />
           Original-Labels von DHL und Deutsche Post
         </span>
-        <nav className="flex gap-5">
+        <nav className="flex flex-wrap justify-center gap-x-5 gap-y-2">
           <Link href="/bestellen" className="transition hover:text-mint">Bestellen</Link>
           <Link href="/faq" className="transition hover:text-mint">FAQ</Link>
           <Link href="/support" className="transition hover:text-mint">Support</Link>
+          <a href={TRANSPARENCY_URL} target="_blank" rel="noopener noreferrer" className="transition hover:text-mint">
+            Quellcode & Transparenz
+          </a>
         </nav>
       </div>
     </footer>

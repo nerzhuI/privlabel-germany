@@ -1,6 +1,7 @@
 import { LifeBuoy, Plus } from "lucide-react";
 import Link from "next/link";
 import { delay } from "@/components/ui";
+import { TRANSPARENCY_URL } from "@/lib/site";
 import { SectionHead } from "./HowItWorks";
 
 const FAQ: { q: string; a: React.ReactNode }[] = [
@@ -30,7 +31,17 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
   },
   {
     q: "Welche Daten speichert ihr?",
-    a: "Bestellung, Empfängeradresse, Sendungsnummer, Zahlungsreferenz und, falls angegeben, deine E-Mail. Die Empfängeradresse geht an DHL, weil sie für die Zustellung nötig ist.",
+    a: (
+      <>
+        Bestellung, Empfängeradresse, Sendungsnummer, Zahlungsreferenz und, falls angegeben, deine E-Mail. Die
+        Empfängeradresse geht an DHL, weil sie für die Zustellung nötig ist. Kein Kundenkonto, kein Tracking, keine
+        Cookies. Was genau gespeichert wird und wohin es geht, kannst du im{" "}
+        <a href={TRANSPARENCY_URL} target="_blank" rel="noopener noreferrer" className="text-jade hover:underline">
+          öffentlichen Quellcode nachlesen
+        </a>
+        .
+      </>
+    ),
   },
   {
     q: "Kann ich meine Daten löschen?",
