@@ -138,3 +138,15 @@ model Setting {
   updatedBy String?
   updatedAt DateTime @updatedAt
 }
+
+// Anonyme Seitenaufrufe, stundenweise aufsummiert (src/lib/traffic.ts). Keine IP, kein Cookie, kein User-Agent, keine Kennung.
+// kind "page": key = Pfad (nur öffentliche Seiten), kind "ref": key = Domain der Herkunftsseite
+model TrafficHour {
+  kind  String
+  key   String
+  hour  DateTime
+  count Int      @default(0)
+
+  @@id([kind, key, hour])
+  @@index([hour])
+}

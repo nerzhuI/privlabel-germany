@@ -7,6 +7,7 @@ Zu jeder Aussage steht die Stelle im Code, an der man es nachlesen kann.
 
 - **Kein Kundenkonto, kein Tracking, keine Werbung, keine Analyse-Dienste.** Es werden keine Skripte von Dritten
   geladen; Schriften und Bilder kommen vom eigenen Server.
+- **Nur anonyme Zugriffszahlen:** Summen pro Seite und Stunde, ohne IP, Cookie oder Kennung (siehe unten).
 - **Kunden bekommen keine Cookies.** Das einzige Cookie ist die Anmeldung im Admin-Bereich (`src/lib/adminAuth.ts`).
 - **Gespeichert wird nur, was für den Versand nötig ist**, und zwar so lange, bis die Bestellung gelöscht wird.
 - **Jede Bestellung kann vom Kunden selbst vollständig gelöscht werden**, ohne Begründung und ohne Rückfrage
@@ -77,6 +78,18 @@ nicht gespeichert.
 Für die Fehlersuche gibt es im Admin einen Logviewer (`src/lib/logBuffer.ts`): die letzten 3000 Zeilen des Server-Logs,
 ebenfalls nur im Arbeitsspeicher. Zu Bestellungen steht dort nur eine gekürzte Bestell-ID und das Ereignis (z. B.
 „bezahlt“, „Label erstellt“), keine Namen, Adressen oder E-Mail-Adressen.
+
+## Anonyme Zugriffszahlen
+
+Damit wir sehen, ob der Shop überhaupt besucht wird, zählt er Seitenaufrufe (`src/lib/traffic.ts`,
+`src/components/TrafficBeacon.tsx`). Beim Laden von Startseite, Bestellseite, FAQ oder Support schickt der Browser nur
+den Pfad (z. B. `/bestellen`) und beim ersten Aufruf die Seite, von der man kam. Der Server kürzt diese sofort auf die
+reine Domain (z. B. `google.com`, ohne Link oder Suchbegriff) und erhöht einen Zähler. Gespeichert werden nur Summen
+pro Stunde, also „Seite X, Stunde Y, Anzahl Z“.
+
+Nicht erfasst werden IP-Adresse, Browser, Gerät, Cookies oder irgendeine Kennung, auch nicht verschlüsselt oder gehasht.
+Deshalb können wir nicht einmal unterscheiden, ob 50 Aufrufe von 50 Menschen oder von einer Person kamen. Bestellseiten
+und Support-Tickets werden nie gezählt, weil ihr geheimer Link im Pfad steckt.
 
 ## Grenzen dieser Transparenz
 

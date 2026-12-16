@@ -83,6 +83,9 @@ Nach dem ersten Deployment deshalb **sofort selbst anmelden**, sonst könnte das
   `ADMIN_SESSION_SECRET`. Nicht änderbar: `DATABASE_URL`, `ADMIN_SESSION_SECRET`, `APP_URL`, Testzahlart.
 - **Logs** (`/admin/logs`): Server-Log im Browser, Abfrage alle 1–30 s, Filter. Taste `s` hält das Mitscrollen an
   bzw. setzt es fort. Der Puffer (letzte 3000 Zeilen) liegt nur im Arbeitsspeicher.
+- **Traffic** (`/admin/traffic`): anonyme Seitenaufrufe in Echtzeit (Diagramme: letzte 5 Min in 5-s-Schritten, letzte
+  Stunde, 24 h, 30 Tage), Top-Seiten, Herkunfts-Domains, Bestellungen/Umsatz dazu. Ohne IP, Cookie oder Kennung, siehe
+  TRANSPARENZ.md. Live-Werte im Arbeitsspeicher, Stundensummen in der Tabelle `TrafficHour`.
 - **Links** in der Admin-Leiste (BTCPay-Store, PayPal-App, Hosting …): `ADMIN_QUICK_LINKS` in der `.env` oder unter
   Konfiguration, Format `Name | https://…; Name2 | https://…`.
 - **Passwort ändern** (`/admin/passwort`, Klick auf den eigenen Namen): meldet alle anderen Sitzungen ab.

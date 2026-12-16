@@ -4,6 +4,7 @@ import localFont from "next/font/local";
 import "lenis/dist/lenis.css";
 import "./globals.css";
 import { SmoothScroll } from "@/components/SmoothScroll";
+import { TrafficBeacon } from "@/components/TrafficBeacon";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="de" className="dark">
       <body className={`${geistSans.variable} ${geistMono.variable} ${brandFont.variable} bg-glow relative isolate overflow-x-hidden`}>
         <SmoothScroll />
+        <TrafficBeacon />
         {children}
       </body>
     </html>

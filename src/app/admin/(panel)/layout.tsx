@@ -1,4 +1,4 @@
-import { Bell, ExternalLink, FileSpreadsheet, KeyRound, Layers, LayoutList, LifeBuoy, LogOut, ScrollText, SlidersHorizontal, Users, Wrench } from "lucide-react";
+import { Activity, Bell, ExternalLink, FileSpreadsheet, KeyRound, Layers, LayoutList, LifeBuoy, LogOut, ScrollText, SlidersHorizontal, Users, Wrench } from "lucide-react";
 import Link from "next/link";
 import { Brand } from "@/components/ui";
 import { requireAdmin } from "@/lib/adminSession";
@@ -47,6 +47,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             <Link href="/admin/einstellungen" className={navItem} title="Einstellungen: Zahlarten, Produkte, Wartungsmodus">
               <SlidersHorizontal className="h-4 w-4" />
               <span className="hidden lg:inline">Einstellungen</span>
+            </Link>
+            <Link href="/admin/traffic" className={navItem} title="Traffic (anonym)">
+              <Activity className="h-4 w-4" />
+              <span className="hidden lg:inline">Traffic</span>
             </Link>
             <Link href="/admin/logs" className={navItem} title="Logs">
               <ScrollText className="h-4 w-4" />

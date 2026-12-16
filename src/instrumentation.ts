@@ -21,6 +21,10 @@ export async function register() {
     console.error("[settings] Laden fehlgeschlagen:", err instanceof Error ? err.message : err);
   }
 
+  // Beim Herunterfahren noch nicht gespeicherte Besucherzahlen sichern
+  const { flushTrafficOnExit } = await import("./lib/traffic");
+  flushTrafficOnExit();
+
   const { sendDueReminders } = await import("./lib/reminders");
   const run = () =>
     sendDueReminders()
