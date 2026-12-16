@@ -74,6 +74,10 @@ Zum Schutz vor Missbrauch (Passwort-Raten, Massenbestellungen) zählt der Server
 (`src/lib/rateLimit.ts`). Diese Zähler liegen nur im Arbeitsspeicher, verfallen nach 15 bis 60 Minuten und werden
 nicht gespeichert.
 
+Für die Fehlersuche gibt es im Admin einen Logviewer (`src/lib/logBuffer.ts`): die letzten 3000 Zeilen des Server-Logs,
+ebenfalls nur im Arbeitsspeicher. Zu Bestellungen steht dort nur eine gekürzte Bestell-ID und das Ereignis (z. B.
+„bezahlt“, „Label erstellt“), keine Namen, Adressen oder E-Mail-Adressen.
+
 ## Grenzen dieser Transparenz
 
 Der veröffentlichte Code zeigt, wie der Shop gebaut ist. Dass auf dem Server genau dieser Stand läuft, lässt sich von

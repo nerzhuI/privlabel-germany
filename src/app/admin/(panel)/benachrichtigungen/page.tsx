@@ -3,11 +3,13 @@ import { delay } from "@/components/ui";
 import { requireAdmin } from "@/lib/adminSession";
 import { db } from "@/lib/db";
 import { smtpConfigured } from "@/lib/mail";
+import { getShopSettings } from "@/lib/settings";
 import { ADMIN_EVENTS, ADMIN_EVENT_KEYS } from "@/lib/notify";
 import { RecipientForm, TestMailForm } from "./forms";
 
 export default async function Notifications() {
   await requireAdmin();
+  await getShopSettings(); // .env-Überschreibungen aus dem Admin aktuell halten
   const recipients = await db.notificationRecipient.findMany({ orderBy: { createdAt: "asc" } });
   const events = ADMIN_EVENT_KEYS.map((key) => ({ key, ...ADMIN_EVENTS[key] }));
   const smtp = smtpConfigured();
@@ -33,8 +35,8 @@ export default async function Notifications() {
         ) : (
           <p className="flex items-start gap-2 text-sm text-danger">
             <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
-            Kein SMTP eingerichtet: Es werden keine E-Mails verschickt. In der .env SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD und
-            MAIL_FROM setzen und die App neu starten.
+            Kein SMTP eingerichtet: Es werden keine E-Mails verschickt. SMTP-Server, Benutzer, Passwort und Absender unter Einstellungen →
+            Konfiguration eintragen (Admin-Rolle) oder in der Server-.env setzen und die App neu starten.
           </p>
         )}
         <TestMailForm defaultEmail={recipients[0]?.email ?? ""} />

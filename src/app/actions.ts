@@ -11,6 +11,7 @@ import { markPaidAndFulfill } from "@/lib/fulfillment";
 import { getPaymentProvider, testPaymentEnabled } from "@/lib/payments";
 import { clientIp, hit } from "@/lib/rateLimit";
 import { getProduct } from "@/lib/products";
+import { getShopSettings } from "@/lib/settings";
 import type { Recipient, Sender } from "@/lib/shipping/types";
 
 const OrderSchema = z
@@ -86,6 +87,11 @@ export async function createOrder(_prev: OrderFormState, formData: FormData): Pr
     [...formData.entries()].filter(([k, v]) => !k.startsWith("$") && typeof v === "string"),
   ) as Record<string, string>;
 
+  const settings = await getShopSettings();
+  if (settings.maintenance) {
+    return { errors: { paymentMethod: "Der Shop ist gerade in Wartung. Bitte versuche es später noch einmal." }, values };
+  }
+
   // Massenhaft Bestellungen (und damit Rechnungen bei PayPal/BTCPay) verhindern
   if (!hit(`order:${await clientIp()}`, 15, 60 * 60_000).ok) {
     return { errors: { paymentMethod: "Zu viele Bestellungen in kurzer Zeit. Bitte versuche es später noch einmal." }, values };
@@ -115,7 +121,8 @@ export async function createOrder(_prev: OrderFormState, formData: FormData): Pr
 
   const v = parsed.data;
   const product = getProduct(v.productCode)!;
-  const payment = getPaymentProvider(v.paymentMethod);
+  if (settings.disabledProducts.includes(product.code)) return { errors: { productCode: "Dieses Produkt ist gerade nicht verfügbar" }, values };
+  const payment = await getPaymentProvider(v.paymentMethod);
   if (!payment) return { errors: { paymentMethod: "Diese Zahlart ist nicht verfügbar" }, values };
 
   if (!product.packstation && v.toPackstation) {

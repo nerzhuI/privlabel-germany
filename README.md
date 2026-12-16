@@ -67,8 +67,24 @@ Docker Compose mit PostgreSQL, einem Schritt zum Schema-Abgleich (`migrate`, `pr
 Danach muss sofort ein eigenes Passwort gesetzt werden (mind. 12 Zeichen); vorher ist nichts anderes erreichbar.
 Nach dem ersten Deployment deshalb **sofort selbst anmelden**, sonst könnte das jemand anderes tun.
 
-- **Benutzer** (`/admin/benutzer`): anlegen, Passwort zurücksetzen, löschen (nicht sich selbst, nicht den letzten).
-  Neue und zurückgesetzte Zugänge müssen beim nächsten Login ein eigenes Passwort setzen.
+- **Rollen:** Alle Benutzer bearbeiten Bestellungen, Sammelaufträge und Support, schalten Zahlarten und Produkte und
+  sehen die Logs. Nur mit **Admin-Rolle**: Benutzer verwalten, Konfiguration ändern, Wartungsmodus schalten. Es gibt
+  immer mindestens einen Admin; fehlt er (z. B. nach dem Update, das die Rolle eingeführt hat), werden beim Start alle
+  bestehenden Benutzer zu Admins.
+- **Benutzer** (`/admin/benutzer`, Admin-Rolle): anlegen, Rolle vergeben/entziehen, Passwort zurücksetzen, löschen
+  (nicht sich selbst, nicht den letzten Admin). Neue und zurückgesetzte Zugänge müssen beim nächsten Login ein eigenes
+  Passwort setzen.
+- **Einstellungen** (`/admin/einstellungen`): Zahlarten und Produkte an-/abschalten (abgeschaltete verschwinden aus
+  Startseite und Bestellformular und werden serverseitig abgelehnt). **Wartungsmodus** (Admin-Rolle): sperrt neue
+  Bestellungen mit Hinweistext; Bestellseiten über ihren Link, Zahlungen, Webhooks, Support und Admin laufen weiter.
+- **Konfiguration** (`/admin/konfiguration`, Admin-Rolle): ausgewählte `.env`-Werte (PayPal, BTCPay, SMTP,
+  Zahlungserinnerung, Admin-Links) ohne Neustart überschreiben oder auf die Server-`.env` zurücksetzen. Jede Änderung
+  braucht das eigene Passwort. Gespeichert in der Tabelle `Setting`, AES-256-GCM-verschlüsselt mit einem Schlüssel aus
+  `ADMIN_SESSION_SECRET`. Nicht änderbar: `DATABASE_URL`, `ADMIN_SESSION_SECRET`, `APP_URL`, Testzahlart.
+- **Logs** (`/admin/logs`): Server-Log im Browser, Abfrage alle 1–30 s, Filter. Taste `s` hält das Mitscrollen an
+  bzw. setzt es fort. Der Puffer (letzte 3000 Zeilen) liegt nur im Arbeitsspeicher.
+- **Links** in der Admin-Leiste (BTCPay-Store, PayPal-App, Hosting …): `ADMIN_QUICK_LINKS` in der `.env` oder unter
+  Konfiguration, Format `Name | https://…; Name2 | https://…`.
 - **Passwort ändern** (`/admin/passwort`, Klick auf den eigenen Namen): meldet alle anderen Sitzungen ab.
 - Sitzung: signiertes httpOnly-Cookie (12 h, `ADMIN_SESSION_SECRET`, mind. 32 Zeichen) mit Benutzer-ID und
   Sitzungsversion. Jede Admin-Seite, -Aktion und -API prüft sie gegen die Datenbank, nicht nur die Middleware.

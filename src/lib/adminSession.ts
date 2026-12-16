@@ -24,6 +24,16 @@ export async function requireAdmin(opts: { allowPasswordChange?: boolean } = {})
   return user;
 }
 
+/**
+ * Wie requireAdmin, aber nur für Benutzer mit Admin-Rolle (Benutzerverwaltung, Konfiguration, Wartungsmodus).
+ * Andere landen auf der Startseite des Admin-Bereichs.
+ */
+export async function requireAdminRole(): Promise<AdminUser> {
+  const user = await requireAdmin();
+  if (!user.isAdmin) redirect("/admin?keine-berechtigung=1");
+  return user;
+}
+
 /** Für API-Routen: gibt den Admin oder eine 401-Antwort zurück (kein Redirect). */
 export async function adminOrUnauthorized(): Promise<AdminUser | Response> {
   const user = await currentAdmin();
@@ -38,8 +48,18 @@ export const DEFAULT_ADMIN = { username: "admin", password: "admin" };
  * beim ersten Login. Nach dem ersten Deployment also sofort anmelden und ein eigenes Passwort setzen.
  */
 export async function ensureDefaultAdmin() {
-  if ((await db.adminUser.count()) > 0) return;
+  if ((await db.adminUser.count()) > 0) return ensureAdminRole();
   await db.adminUser
-    .create({ data: { username: DEFAULT_ADMIN.username, passwordHash: await hashPassword(DEFAULT_ADMIN.password), mustChangePassword: true } })
+    .create({ data: { username: DEFAULT_ADMIN.username, passwordHash: await hashPassword(DEFAULT_ADMIN.password), mustChangePassword: true, isAdmin: true } })
     .catch(() => {}); // gleichzeitiger Aufruf: der andere hat ihn schon angelegt
+}
+
+/**
+ * Es muss immer mindestens einen Benutzer mit Admin-Rolle geben. Fehlt er (z. B. direkt nach dem Update, das die
+ * Rolle eingeführt hat), bekommen alle bestehenden Benutzer sie – sie hatten vorher ohnehin alle Rechte.
+ */
+export async function ensureAdminRole() {
+  if ((await db.adminUser.count({ where: { isAdmin: true } })) > 0) return;
+  const { count } = await db.adminUser.updateMany({ data: { isAdmin: true } });
+  if (count > 0) console.info(`[admin] Keine Admin-Rolle vorhanden: ${count} bestehende(n) Benutzer zu Admins gemacht`);
 }

@@ -4,6 +4,23 @@ export async function register() {
   const g = globalThis as unknown as { __reminderTimer?: NodeJS.Timeout };
   if (g.__reminderTimer) return; // nicht doppelt starten (Hot Reload)
 
+  // Logviewer im Admin: console.* zusätzlich im Arbeitsspeicher mitschreiben
+  const { installConsoleCapture } = await import("./lib/logBuffer");
+  installConsoleCapture();
+
+  // Einstellungen aus dem Admin laden (setzt .env-Überschreibungen) und die Admin-Rolle sicherstellen
+  try {
+    const { getShopSettings } = await import("./lib/settings");
+    const { ensureAdminRole } = await import("./lib/adminSession");
+    const s = await getShopSettings();
+    await ensureAdminRole();
+    if (s.envOverrides.length) console.info(`[settings] Aus dem Admin überschrieben: ${s.envOverrides.join(", ")}`);
+    if (s.envBroken.length) console.warn(`[settings] Nicht entschlüsselbar, ignoriert: ${s.envBroken.join(", ")}`);
+    if (s.maintenance) console.warn("[settings] Wartungsmodus ist AN: neue Bestellungen gesperrt");
+  } catch (err) {
+    console.error("[settings] Laden fehlgeschlagen:", err instanceof Error ? err.message : err);
+  }
+
   const { sendDueReminders } = await import("./lib/reminders");
   const run = () =>
     sendDueReminders()

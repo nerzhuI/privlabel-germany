@@ -1,7 +1,9 @@
 import { CheckoutHeader } from "@/components/CheckoutChrome";
+import { MaintenanceNotice } from "@/components/MaintenanceNotice";
 import { delay } from "@/components/ui";
 import { enabledPaymentProviders } from "@/lib/payments";
-import { PRODUCTS, formatPrice, getProduct } from "@/lib/products";
+import { formatPrice } from "@/lib/products";
+import { availableProducts, getShopSettings } from "@/lib/settings";
 import { OrderForm } from "../OrderForm";
 
 export const dynamic = "force-dynamic";
@@ -9,7 +11,8 @@ export const metadata = { title: "Bestellen – Privlabel Germany" };
 
 export default async function CheckoutPage({ searchParams }: { searchParams: Promise<{ p?: string }> }) {
   const { p } = await searchParams;
-  const products = PRODUCTS.map((x) => ({
+  const [settings, available, providers] = await Promise.all([getShopSettings(), availableProducts(), enabledPaymentProviders()]);
+  const products = available.map((x) => ({
     code: x.code,
     kind: x.kind,
     name: x.name,
@@ -19,8 +22,13 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
     packstation: x.packstation,
     price: formatPrice(x.priceCents),
   }));
-  const paymentMethods = enabledPaymentProviders().map((x) => ({ id: x.id, label: x.label, hint: x.hint }));
-  const initialProduct = p && getProduct(p) ? p : undefined;
+  const paymentMethods = providers.map((x) => ({ id: x.id, label: x.label, hint: x.hint }));
+  const initialProduct = p && available.some((x) => x.code === p) ? p : undefined;
+  const unavailable = settings.maintenance
+    ? settings.maintenanceMessage
+    : products.length === 0 || paymentMethods.length === 0
+      ? "Gerade sind keine Bestellungen möglich. Bitte versuche es später noch einmal."
+      : null;
 
   return (
     <>
@@ -32,7 +40,11 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
             Produkt wählen, Empfänger eintragen, bezahlen. Danach liegt dein Label bereit.
           </p>
         </div>
-        <OrderForm products={products} paymentMethods={paymentMethods} initialProduct={initialProduct} />
+        {unavailable !== null ? (
+          <MaintenanceNotice message={unavailable} />
+        ) : (
+          <OrderForm products={products} paymentMethods={paymentMethods} initialProduct={initialProduct} />
+        )}
       </main>
     </>
   );

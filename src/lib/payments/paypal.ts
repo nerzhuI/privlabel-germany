@@ -37,10 +37,12 @@ export function paypalBase(): string {
   return process.env.PAYPAL_SANDBOX === "false" ? "https://api-m.paypal.com" : "https://api-m.sandbox.paypal.com";
 }
 
-let cachedToken: { value: string; expires: number } | null = null;
+// Gilt nur für genau diese Zugangsdaten: werden sie im Admin geändert, wird neu angemeldet
+let cachedToken: { value: string; expires: number; for: string } | null = null;
 
 async function accessToken(): Promise<string> {
-  if (cachedToken && cachedToken.expires > Date.now() + 60_000) return cachedToken.value;
+  const tokenFor = `${paypalBase()}|${process.env.PAYPAL_CLIENT_ID}|${process.env.PAYPAL_CLIENT_SECRET}`;
+  if (cachedToken && cachedToken.for === tokenFor && cachedToken.expires > Date.now() + 60_000) return cachedToken.value;
   const auth = Buffer.from(`${env("PAYPAL_CLIENT_ID")}:${env("PAYPAL_CLIENT_SECRET")}`).toString("base64");
   const res = await fetch(`${paypalBase()}/v1/oauth2/token`, {
     method: "POST",
@@ -50,7 +52,7 @@ async function accessToken(): Promise<string> {
   });
   const data = (await res.json().catch(() => ({}))) as { access_token?: string; expires_in?: number };
   if (!res.ok || !data.access_token) throw new Error(`PayPal-Anmeldung fehlgeschlagen (HTTP ${res.status})`);
-  cachedToken = { value: data.access_token, expires: Date.now() + (data.expires_in ?? 300) * 1000 };
+  cachedToken = { value: data.access_token, expires: Date.now() + (data.expires_in ?? 300) * 1000, for: tokenFor };
   return data.access_token;
 }
 

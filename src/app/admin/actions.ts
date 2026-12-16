@@ -5,7 +5,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ADMIN_COOKIE, createSessionToken } from "@/lib/adminAuth";
-import { ensureDefaultAdmin, requireAdmin } from "@/lib/adminSession";
+import { ensureDefaultAdmin, requireAdmin, requireAdminRole } from "@/lib/adminSession";
 import { db, logEvent } from "@/lib/db";
 import {
   applyDhlImportResult,
@@ -144,7 +144,7 @@ export async function sendTestMailAction(_prev: FormState, formData: FormData): 
 
 /** Neuen Admin anlegen. Er muss sein Startpasswort beim ersten Login ändern. */
 export async function createAdminUser(_prev: FormState, formData: FormData): Promise<FormState> {
-  const me = await requireAdmin();
+  const me = await requireAdminRole();
   const username = normalizeUsername(String(formData.get("username") ?? ""));
   const password = String(formData.get("password") ?? "");
   if (!username) return { error: "Benutzername: 3–32 Zeichen, nur a–z, 0–9, Punkt, Bindestrich, Unterstrich" };
@@ -152,15 +152,16 @@ export async function createAdminUser(_prev: FormState, formData: FormData): Pro
   if (problem) return { error: `Startpasswort: ${problem}` };
   if (await db.adminUser.findUnique({ where: { username } })) return { error: "Diesen Benutzernamen gibt es schon" };
 
-  await db.adminUser.create({ data: { username, passwordHash: await hashPassword(password), mustChangePassword: true } });
-  console.info(`[admin] ${me.username} hat Benutzer ${username} angelegt`);
+  const isAdmin = formData.get("isAdmin") === "on";
+  await db.adminUser.create({ data: { username, passwordHash: await hashPassword(password), mustChangePassword: true, isAdmin } });
+  console.info(`[admin] ${me.username} hat Benutzer ${username} angelegt${isAdmin ? " (Admin)" : ""}`);
   revalidatePath("/admin/benutzer");
-  return { ok: `Benutzer „${username}“ angelegt. Er muss das Startpasswort beim ersten Login ändern.` };
+  return { ok: `Benutzer „${username}“ angelegt. Das Startpasswort muss beim ersten Login geändert werden.` };
 }
 
 /** Passwort eines anderen Admins neu setzen (z. B. vergessen). Meldet ihn überall ab. */
 export async function resetAdminPassword(_prev: FormState, formData: FormData): Promise<FormState> {
-  const me = await requireAdmin();
+  const me = await requireAdminRole();
   const id = String(formData.get("id") ?? "");
   const password = String(formData.get("password") ?? "");
   const target = await db.adminUser.findUnique({ where: { id } });
@@ -175,17 +176,34 @@ export async function resetAdminPassword(_prev: FormState, formData: FormData): 
   });
   console.info(`[admin] ${me.username} hat das Passwort von ${target.username} zurückgesetzt`);
   revalidatePath("/admin/benutzer");
-  return { ok: `Neues Startpasswort für „${target.username}“ gesetzt. Er muss es beim nächsten Login ändern.` };
+  return { ok: `Neues Startpasswort für „${target.username}“ gesetzt. Es muss beim nächsten Login geändert werden.` };
 }
 
 /** Admin löschen. Nicht sich selbst und nicht den letzten. */
 export async function deleteAdminUser(formData: FormData) {
-  const me = await requireAdmin();
+  const me = await requireAdminRole();
   const id = String(formData.get("id") ?? "");
   if (id === me.id) return;
   if ((await db.adminUser.count()) <= 1) return;
+  const victim = await db.adminUser.findUnique({ where: { id } });
+  if (!victim || (victim.isAdmin && (await db.adminUser.count({ where: { isAdmin: true } })) <= 1)) return;
   const target = await db.adminUser.delete({ where: { id } }).catch(() => null);
   if (target) console.info(`[admin] ${me.username} hat Benutzer ${target.username} gelöscht`);
+  revalidatePath("/admin/benutzer");
+}
+
+/** Admin-Rolle vergeben oder entziehen. Nicht sich selbst (sonst sperrt man sich aus) und nie dem letzten Admin. */
+export async function setUserRole(formData: FormData) {
+  const me = await requireAdminRole();
+  const id = String(formData.get("id") ?? "");
+  const isAdmin = formData.get("isAdmin") === "true";
+  if (id === me.id) return;
+  const target = await db.adminUser.findUnique({ where: { id } });
+  if (!target || target.isAdmin === isAdmin) return;
+  if (!isAdmin && (await db.adminUser.count({ where: { isAdmin: true } })) <= 1) return;
+  // Die Rolle wird bei jeder Seite und Aktion aus der Datenbank gelesen: wirkt sofort, ohne Abmelden
+  await db.adminUser.update({ where: { id }, data: { isAdmin } });
+  console.info(`[admin] ${me.username} hat ${target.username} die Admin-Rolle ${isAdmin ? "gegeben" : "entzogen"}`);
   revalidatePath("/admin/benutzer");
 }
 

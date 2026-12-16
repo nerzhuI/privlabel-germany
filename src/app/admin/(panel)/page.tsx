@@ -10,11 +10,11 @@ import { requireAdmin } from "@/lib/adminSession";
 
 const PAGE_SIZE = 50;
 
-type Search = { q?: string; status?: string; page?: string };
+type Search = { q?: string; status?: string; page?: string; "keine-berechtigung"?: string };
 
 export default async function AdminOrders({ searchParams }: { searchParams: Promise<Search> }) {
   await requireAdmin();
-  const { q = "", status = "", page = "1" } = await searchParams;
+  const { q = "", status = "", page = "1", "keine-berechtigung": forbidden } = await searchParams;
   const pageNo = Math.max(1, Number(page) || 1);
 
   const where: Prisma.OrderWhereInput = {};
@@ -54,6 +54,12 @@ export default async function AdminOrders({ searchParams }: { searchParams: Prom
 
   return (
     <div className="space-y-6">
+      {forbidden && (
+        <p className="card flex items-center gap-2 border-danger/40 p-4 text-sm text-danger">
+          <TriangleAlert className="h-4 w-4 shrink-0" /> Dafür brauchst du die Admin-Rolle. Ein Benutzer mit Admin-Rolle kann sie dir
+          unter „Benutzer“ geben.
+        </p>
+      )}
       <div>
         <h1 className="animate-fade-up text-2xl font-semibold tracking-tight text-mint">Bestellungen</h1>
         <p className="animate-fade-up text-sm text-mint/45" style={delay(60)}>

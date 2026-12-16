@@ -1,7 +1,7 @@
 import { ArrowRight, Home, Mail, Package, Radar, Ruler, ShieldCheck, Weight, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { delay } from "@/components/ui";
-import { KIND_LABEL, PRODUCTS, formatPrice, type ProductKind } from "@/lib/products";
+import { KIND_LABEL, formatPrice, type Product, type ProductKind } from "@/lib/products";
 import { SectionHead } from "./HowItWorks";
 
 const KIND_ICON: Record<ProductKind, LucideIcon> = { PARCEL: Package, LETTER: Mail };
@@ -10,8 +10,10 @@ const KIND_TEXT: Record<ProductKind, string> = {
   LETTER: "Briefe mit Basis-Sendungsverfolgung, Warensendung ohne. Keine Haftung.",
 };
 
-export function ProductShowcase() {
-  const groups: ProductKind[] = ["PARCEL", "LETTER"];
+/** products = nur die gerade bestellbaren (im Admin abgeschaltete fehlen). */
+export function ProductShowcase({ products }: { products: Product[] }) {
+  const groups = (["PARCEL", "LETTER"] as ProductKind[]).filter((k) => products.some((p) => p.kind === k));
+  if (groups.length === 0) return null;
 
   return (
     <section id="produkte" className="scroll-mt-28 py-16">
@@ -20,7 +22,7 @@ export function ProductShowcase() {
       <div className="mt-12 space-y-12">
         {groups.map((kind) => {
           const Icon = KIND_ICON[kind];
-          const items = PRODUCTS.filter((p) => p.kind === kind);
+          const items = products.filter((p) => p.kind === kind);
           return (
             <div key={kind}>
               <div className="mb-5 flex items-center gap-3">

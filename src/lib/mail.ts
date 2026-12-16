@@ -13,9 +13,13 @@ export function smtpConfigured(): boolean {
   return !!(process.env.SMTP_HOST && process.env.MAIL_FROM);
 }
 
-let transporter: Transporter | null = null;
+// Neu aufbauen, wenn sich die SMTP-Werte ändern (z. B. im Admin unter Konfiguration)
+let transporter: { t: Transporter; for: string } | null = null;
 function transport(): Transporter {
-  transporter ??= nodemailer.createTransport({
+  const config = [process.env.SMTP_HOST, process.env.SMTP_PORT, process.env.SMTP_USER, process.env.SMTP_PASSWORD].join("|");
+  if (transporter?.for === config) return transporter.t;
+  transporter?.t.close();
+  const t = nodemailer.createTransport({
     host: process.env.SMTP_HOST,
     port: Number(process.env.SMTP_PORT ?? 587),
     // 465 = TLS von Anfang an, 587 = STARTTLS (wird dann erzwungen)
@@ -26,7 +30,8 @@ function transport(): Transporter {
     greetingTimeout: 10_000,
     socketTimeout: 20_000,
   });
-  return transporter;
+  transporter = { t, for: config };
+  return t;
 }
 
 const DEV_DIR = path.join(process.cwd(), "storage", "mails");

@@ -1,8 +1,8 @@
 "use client";
 
-import { CircleCheck, KeyRound, Trash2, TriangleAlert, UserPlus } from "lucide-react";
+import { CircleCheck, KeyRound, ShieldCheck, ShieldOff, Trash2, TriangleAlert, UserPlus } from "lucide-react";
 import { useActionState, useState } from "react";
-import { createAdminUser, deleteAdminUser, resetAdminPassword, type FormState } from "@/app/admin/actions";
+import { createAdminUser, deleteAdminUser, resetAdminPassword, setUserRole, type FormState } from "@/app/admin/actions";
 import { SubmitButton } from "@/components/SubmitButton";
 
 function Result({ state }: { state: FormState }) {
@@ -29,6 +29,10 @@ export function CreateUserForm() {
         <input name="username" required autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder="Benutzername" className="input" />
         <input name="password" type="password" required minLength={12} autoComplete="new-password" placeholder="Startpasswort (mind. 12 Zeichen)" className="input" />
       </div>
+      <label className="flex items-center gap-2 text-sm text-mint/70">
+        <input type="checkbox" name="isAdmin" className="accent-jade" />
+        Admin-Rolle (Benutzer verwalten, Konfiguration, Wartungsmodus)
+      </label>
       <Result state={state} />
       <SubmitButton pendingText="Lege an …" pending={pending}>
         <UserPlus className="h-4 w-4" /> Anlegen
@@ -72,8 +76,25 @@ export function DeleteUserButton({ id, username }: { id: string; username: strin
   return (
     <form action={deleteAdminUser}>
       <input type="hidden" name="id" value={id} />
-      <SubmitButton className="btn-danger px-3 py-2 text-xs" pendingText="…" confirm={`Benutzer „${username}“ endgültig löschen? Er ist sofort abgemeldet.`}>
+      <SubmitButton className="btn-danger px-3 py-2 text-xs" pendingText="…" confirm={`Benutzer „${username}“ endgültig löschen? Der Zugang ist sofort abgemeldet.`}>
         <Trash2 className="h-3.5 w-3.5" /> Löschen
+      </SubmitButton>
+    </form>
+  );
+}
+
+export function RoleButton({ id, username, isAdmin }: { id: string; username: string; isAdmin: boolean }) {
+  return (
+    <form action={setUserRole}>
+      <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="isAdmin" value={String(!isAdmin)} />
+      <SubmitButton
+        className="btn-secondary px-3 py-2 text-xs"
+        pendingText="…"
+        confirm={isAdmin ? `${username} die Admin-Rolle entziehen?` : `${username} zum Admin machen? Dann darf dieser Zugang Benutzer verwalten, die Konfiguration ändern und den Shop sperren.`}
+      >
+        {isAdmin ? <ShieldOff className="h-3.5 w-3.5" /> : <ShieldCheck className="h-3.5 w-3.5" />}
+        {isAdmin ? "Admin-Rolle entziehen" : "Zum Admin machen"}
       </SubmitButton>
     </form>
   );

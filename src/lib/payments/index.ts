@@ -1,4 +1,5 @@
 import type { Order } from "@prisma/client";
+import { getShopSettings } from "../settings";
 import { btcpayProvider } from "./btcpay";
 import { paypalCardProvider, paypalProvider } from "./paypal";
 
@@ -44,10 +45,21 @@ const testProvider: PaymentProvider = {
 // Reihenfolge = Reihenfolge im Bestellformular
 const providers: PaymentProvider[] = [paypalProvider, paypalCardProvider, btcpayProvider, testProvider];
 
-export function enabledPaymentProviders(): PaymentProvider[] {
-  return providers.filter((p) => p.enabled());
+/** Alle Zahlarten, die im Shop vorkommen können (für den Admin), mit Status. */
+export async function paymentProviderStatus() {
+  const { disabledPayments } = await getShopSettings();
+  return providers
+    .filter((p) => p.id !== "test" || p.enabled())
+    .map((p) => ({ id: p.id, label: p.label, configured: p.enabled(), switchedOn: !disabledPayments.includes(p.id) }));
 }
 
-export function getPaymentProvider(id: string): PaymentProvider | undefined {
-  return enabledPaymentProviders().find((p) => p.id === id);
+/** Zahlarten, die Kunden gerade wählen können: eingerichtet UND im Admin nicht abgeschaltet. */
+export async function enabledPaymentProviders(): Promise<PaymentProvider[]> {
+  const { disabledPayments } = await getShopSettings();
+  return providers.filter((p) => p.enabled() && !disabledPayments.includes(p.id));
+}
+
+/** Nur für neue Bestellungen. Webhooks und Rücksprünge bestehender Zahlungen laufen auch bei abgeschalteter Zahlart weiter. */
+export async function getPaymentProvider(id: string): Promise<PaymentProvider | undefined> {
+  return (await enabledPaymentProviders()).find((p) => p.id === id);
 }

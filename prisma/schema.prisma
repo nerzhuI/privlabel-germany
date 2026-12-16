@@ -112,6 +112,8 @@ model AdminUser {
   mustChangePassword Boolean   @default(true)
   // Wird bei Passwortwechsel erhöht und macht damit alle bestehenden Sitzungen ungültig
   sessionVersion     Int       @default(0)
+  // true = darf Benutzer verwalten, Konfiguration (.env-Werte) ändern und den Wartungsmodus schalten
+  isAdmin            Boolean   @default(false)
   lastLoginAt        DateTime?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
@@ -125,5 +127,14 @@ model NotificationRecipient {
   events    String   @default("")
   active    Boolean  @default(true)
   createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Einstellungen aus dem Admin: Wartungsmodus, abgeschaltete Zahlarten/Produkte und Überschreibungen von .env-Werten.
+// Werte von .env-Überschreibungen (Schlüssel "env.NAME") sind verschlüsselt (src/lib/settings.ts).
+model Setting {
+  key       String   @id
+  value     String
+  updatedBy String?
   updatedAt DateTime @updatedAt
 }
