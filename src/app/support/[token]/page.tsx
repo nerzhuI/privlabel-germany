@@ -1,6 +1,7 @@
 import { Bookmark, MessagesSquare, Package } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AutoRefresh } from "@/components/AutoRefresh";
 import { CopyField } from "@/components/CopyField";
 import { Conversation, TicketBadge } from "@/components/support";
 import { Brand, delay } from "@/components/ui";
@@ -23,6 +24,8 @@ export default async function TicketPage({ params }: { params: Promise<{ token: 
         <Brand />
       </header>
       <main className="mx-auto max-w-2xl space-y-5 px-5 pb-24 pt-6">
+        {/* Alle 5 s nach neuen Antworten schauen (nur solange der Tab sichtbar ist); Eingaben bleiben dabei erhalten */}
+        <AutoRefresh everyMs={5000} />
         <div className="flex animate-fade-up flex-wrap items-center gap-3">
           <MessagesSquare className="h-6 w-6 text-jade" />
           <h1 className="text-2xl font-semibold tracking-tight text-mint">{ticket.subject}</h1>

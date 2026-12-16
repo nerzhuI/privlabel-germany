@@ -119,7 +119,8 @@ export default async function OrderPage({ params }: { params: Promise<{ token: s
           <ArrowDown className="h-4 w-4 animate-bounce" />
         </a>
 
-        {waiting && <AutoRefresh everyMs={order.status === "PAID" ? 30000 : 8000} />}
+        {/* Offene Support-Anfrage: alle 5 s nach Antworten schauen, sonst nur während auf Zahlung/Label gewartet wird */}
+        {(waiting || activeTicket) && <AutoRefresh everyMs={activeTicket ? 5000 : order.status === "PAID" ? 30000 : 8000} />}
 
         {/* Offene Zahlung: Weg zurück zur Zahlseite (z. B. BTCPay-Rechnung) */}
         {order.status === "PENDING_PAYMENT" && order.paymentUrl && (
