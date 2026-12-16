@@ -1,4 +1,4 @@
-import { ArrowRight, CircleHelp, EyeOff, Radar, UserCheck } from "lucide-react";
+import { ArrowRight, BadgeCheck, CircleHelp, EyeOff, Radar, UserCheck } from "lucide-react";
 import Link from "next/link";
 import { HeroLogo } from "@/components/home/HeroLogo";
 import { HowItWorks } from "@/components/home/HowItWorks";
@@ -48,6 +48,18 @@ export default async function Home() {
               <br />
               Ohne deine Daten.
             </h1>
+            {/* Abgrenzung: echte, bei DHL gekaufte Labels statt zusammengesetzter oder wiederverwendeter Tracking-IDs */}
+            <div
+              className="mt-6 flex max-w-xl animate-fade-up items-start gap-3 rounded-2xl border border-jade/40 bg-jade/10 px-4 py-3"
+              style={delay(120)}
+            >
+              <BadgeCheck className="mt-0.5 h-5 w-5 shrink-0 text-jade" />
+              <p className="text-sm text-mint/80 sm:text-base">
+                <strong className="font-semibold text-mint">100 % original, keine Fake-Trackingnummern.</strong> Jedes Label und jede
+                Sendungsnummer kaufen wir direkt bei DHL bzw. der Deutschen Post. Nichts wird generiert, zusammengesetzt oder
+                wiederverwendet: Deine Sendung ist vom ersten Scan an echt im DHL-System.
+              </p>
+            </div>
             <p className="mt-5 max-w-xl animate-fade-up text-base text-mint/60 sm:text-lg" style={delay(160)}>
               Du kaufst ein Original-Label von DHL für Paket, Päckchen oder Brief. Als Absender steht unsere
               Firma auf der Sendung, nicht du. Oder du gibst einen eigenen Absender an.
