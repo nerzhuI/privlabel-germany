@@ -25,6 +25,7 @@ import { notFound } from "next/navigation";
 import { NewTicketForm, ReplyForm } from "@/app/support/TicketForms";
 import { hasShipmentData } from "@/lib/deleteOrder";
 import { DeleteOrder } from "./DeleteOrder";
+import { LabelDownload } from "./LabelDownload";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { CopyField } from "@/components/CopyField";
 import { Conversation, TicketBadge } from "@/components/support";
@@ -109,7 +110,26 @@ export default async function OrderPage({ params }: { params: Promise<{ token: s
           </p>
         </section>
 
-        {/* Notausgang: direkt zum Löschen springen */}
+        {/* Label fertig: Download und Löschen direkt oben, ohne Scrollen */}
+        {order.status === "FULFILLED" && order.labelPath ? (
+          <div className="flex animate-fade-up flex-col items-center gap-3" style={delay(300)}>
+            <div className="flex flex-wrap justify-center gap-2">
+              <LabelDownload token={token} isLetter={isLetter} />
+              <DeleteOrder
+                token={token}
+                needsTyping={false}
+                situation="done"
+                triggerLabel="Alle Bestelldaten löschen"
+                triggerClassName="btn border border-danger/40 bg-danger/10 text-danger hover:border-danger/70 hover:bg-danger/20"
+              />
+            </div>
+            <p className="max-w-sm text-center text-xs text-mint/40">
+              Beim Herunterladen kannst du wählen, ob wir danach alles zu dieser Bestellung löschen. Dein {isLetter ? "Porto" : "Label"} bleibt
+              gültig.
+            </p>
+          </div>
+        ) : (
+        /* Notausgang: direkt zum Löschen springen */
         <a
           href="#loeschen"
           className="group mx-auto flex w-fit animate-fade-up items-center gap-2 rounded-full border border-danger/40 bg-danger/10 px-4 py-2 text-sm font-medium text-danger transition hover:border-danger/70 hover:bg-danger/20"
@@ -118,6 +138,7 @@ export default async function OrderPage({ params }: { params: Promise<{ token: s
           Gibt&apos;s Probleme? Bestellung &amp; zugehörige Daten löschen
           <ArrowDown className="h-4 w-4 animate-bounce" />
         </a>
+        )}
 
         {/* Offene Support-Anfrage: alle 5 s nach Antworten schauen, sonst nur während auf Zahlung/Label gewartet wird */}
         {(waiting || activeTicket) && <AutoRefresh everyMs={activeTicket ? 5000 : order.status === "PAID" ? 30000 : 8000} />}
@@ -162,12 +183,7 @@ export default async function OrderPage({ params }: { params: Promise<{ token: s
             )}
 
             <div className="grid gap-3 sm:grid-cols-2">
-              {order.labelPath && (
-                <a href={`/api/files/${token}/label`} className="btn-primary group">
-                  <Download className="h-4 w-4 transition duration-300 group-hover:translate-y-0.5" />
-                  {isLetter ? "Marke herunterladen" : "Label herunterladen"}
-                </a>
-              )}
+              {order.labelPath && <LabelDownload token={token} isLetter={isLetter} />}
               {tracking && (
                 <a href={tracking} target="_blank" rel="noreferrer" className="btn-secondary group">
                   <Radar className="h-4 w-4" />

@@ -14,7 +14,19 @@ const WARNING: Record<Situation, string> = {
 };
 
 /** "Bestellung löschen" mit Bestätigungsdialog. Ohne Label/Sendungsnummer muss "delete" eingetippt werden. */
-export function DeleteOrder({ token, needsTyping, situation }: { token: string; needsTyping: boolean; situation: Situation }) {
+export function DeleteOrder({
+  token,
+  needsTyping,
+  situation,
+  triggerLabel = "Bestellung löschen",
+  triggerClassName = "btn-danger",
+}: {
+  token: string;
+  needsTyping: boolean;
+  situation: Situation;
+  triggerLabel?: string;
+  triggerClassName?: string;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [typed, setTyped] = useState("");
   const [state, action, pending] = useActionState<DeleteOrderState, FormData>(deleteOrderByCustomer, {});
@@ -22,15 +34,15 @@ export function DeleteOrder({ token, needsTyping, situation }: { token: string; 
 
   return (
     <>
-      <button type="button" onClick={() => dialog.current?.showModal()} className="btn-danger">
+      <button type="button" onClick={() => dialog.current?.showModal()} className={triggerClassName}>
         <Trash2 className="h-4 w-4" />
-        Bestellung löschen
+        {triggerLabel}
       </button>
 
       <dialog
         ref={dialog}
         onClose={() => setTyped("")}
-        className="w-[calc(100%-2rem)] max-w-md rounded-3xl border border-mint/15 bg-ink-800 p-0 text-mint shadow-2xl backdrop:bg-ink/80 backdrop:backdrop-blur-sm"
+        className="w-[calc(100%-2rem)] max-w-md rounded-3xl text-left border border-mint/15 bg-ink-800 p-0 text-mint shadow-2xl backdrop:bg-ink/80 backdrop:backdrop-blur-sm"
       >
         <form action={action} className="space-y-4 p-6">
           <input type="hidden" name="token" value={token} />
