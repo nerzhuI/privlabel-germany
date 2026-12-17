@@ -1,8 +1,10 @@
 "use client";
 
+import { ShieldAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { formatPrice } from "@/lib/products";
+import { PROBE_LABEL } from "@/lib/security";
 import type { Bucket, TrafficSnapshot } from "@/lib/traffic";
 
 const PATH_LABEL: Record<string, string> = { "/": "Startseite", "/bestellen": "Bestellen", "/faq": "FAQ", "/support": "Support" };
@@ -212,6 +214,50 @@ export function TrafficDashboard() {
           </span>
         </div>
         <BarChart bars={data.days.map((d) => ({ label: dm(d.day), value: d.n, tip: dm(d.day) }))} liveLast ticks={7} />
+      </section>
+
+      <section className={`card p-5 ${data.probes24h > 0 ? "border-amber-400/25" : ""}`}>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="label flex items-center gap-2">
+            <ShieldAlert className="h-4 w-4 text-amber-300" /> Angriffsversuche · 24 Stunden
+          </h2>
+          <span className="text-xs text-mint/35">
+            {data.probes24h} abgewehrt · ohne IP gezählt · Details im Log unter „[security]“
+          </span>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          {data.topProbes.length === 0 ? (
+            <p className="text-sm text-mint/35">Keine.</p>
+          ) : (
+            <ul className="space-y-1.5">
+              {data.topProbes.map((i) => (
+                <li key={i.key} className="relative overflow-hidden rounded-lg px-3 py-1.5 text-sm">
+                  <span className="absolute inset-y-0 left-0 bg-amber-400/15 transition-all duration-500" style={{ width: `${(i.n / Math.max(1, data.topProbes[0].n)) * 100}%` }} />
+                  <span className="relative flex justify-between gap-3">
+                    <span className="truncate text-mint/80">{PROBE_LABEL[i.key as keyof typeof PROBE_LABEL] ?? i.key}</span>
+                    <span className="tabular-nums text-mint/60">{i.n}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div>
+            <p className="mb-1.5 text-xs text-mint/40">Zuletzt (seit Serverstart)</p>
+            {data.probeFeed.length === 0 ? (
+              <p className="text-sm text-mint/35">Noch nichts.</p>
+            ) : (
+              <ul className="max-h-48 space-y-1 overflow-auto pr-1 font-mono text-[11px]">
+                {data.probeFeed.map((p) => (
+                  <li key={p.id} className="flex animate-fade-in gap-2">
+                    <span className="shrink-0 tabular-nums text-mint/35">{hms(p.ts)}</span>
+                    <span className="shrink-0 text-amber-300/80">{p.category}</span>
+                    <span className="min-w-0 break-all text-mint/60">{p.sample}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
       </section>
 
       <div className="grid gap-4 md:grid-cols-2">

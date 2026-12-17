@@ -91,6 +91,15 @@ Nicht erfasst werden IP-Adresse, Browser, Gerät, Cookies oder irgendeine Kennun
 Deshalb können wir nicht einmal unterscheiden, ob 50 Aufrufe von 50 Menschen oder von einer Person kamen. Bestellseiten
 und Support-Tickets werden nie gezählt, weil ihr geheimer Link im Pfad steckt.
 
+## Abwehr von Angriffsversuchen
+
+Automatische Scanner fragen ständig nach Dingen wie `/.env`, `/wp-login.php` oder `../../etc/passwd`. Solche
+Anfragen erkennt der Shop an festen Mustern (`src/lib/security.ts`), beantwortet sie mit „nicht gefunden“ und zählt
+sie pro Kategorie und Stunde. Ins Server-Log (nur Arbeitsspeicher, siehe oben) kommen Kategorie und der angefragte
+Pfad, aber keine IP-Adresse. Ebenso protokolliert werden fehlgeschlagene Anmeldungen im Admin-Bereich (mit dem
+eingegebenen Benutzernamen) und Zahlungsbenachrichtigungen mit falscher Signatur. Normale Besuche sind davon nicht
+betroffen.
+
 ## Grenzen dieser Transparenz
 
 Der veröffentlichte Code zeigt, wie der Shop gebaut ist. Dass auf dem Server genau dieser Stand läuft, lässt sich von

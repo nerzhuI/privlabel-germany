@@ -86,6 +86,10 @@ Nach dem ersten Deployment deshalb **sofort selbst anmelden**, sonst könnte das
 - **Traffic** (`/admin/traffic`): anonyme Seitenaufrufe in Echtzeit (Diagramme: letzte 5 Min in 5-s-Schritten, letzte
   Stunde, 24 h, 30 Tage), Top-Seiten, Herkunfts-Domains, Bestellungen/Umsatz dazu. Ohne IP, Cookie oder Kennung, siehe
   TRANSPARENZ.md. Live-Werte im Arbeitsspeicher, Stundensummen in der Tabelle `TrafficHour`.
+- **Angriffsversuche** (Traffic-Seite, Log-Präfix `[security]`): Der Proxy (`src/proxy.ts`) erkennt Scanner-Anfragen
+  (`.env`, `.git`, WordPress, PHP, `../`, Backups, ungültige `Next-Action`-Header) per Muster (`src/lib/security.ts`),
+  leitet sie intern an `/api/probe` um (404, Zählung ohne IP). Dazu fehlgeschlagene Admin-Logins, Login-Sperren und
+  Webhooks mit falscher Signatur.
 - **Links** in der Admin-Leiste (BTCPay-Store, PayPal-App, Hosting …): `ADMIN_QUICK_LINKS` in der `.env` oder unter
   Konfiguration, Format `Name | https://…; Name2 | https://…`.
 - **Passwort ändern** (`/admin/passwort`, Klick auf den eigenen Namen): meldet alle anderen Sitzungen ab.

@@ -5,6 +5,7 @@
 // Live-Werte (letzte Stunde, Sekundengenau) liegen nur im Arbeitsspeicher. Stundensummen werden jede Minute in die
 // Tabelle TrafficHour geschrieben und bleiben damit über Neustarts erhalten.
 import { db } from "./db";
+import { PROBE_LABEL, type ProbeCategory, securityLog } from "./security";
 
 /** Nur diese Seiten werden gezählt. Bestellseiten, Support-Tickets und Admin nie (geheime Links im Pfad). */
 export const TRACKED_PATHS = ["/", "/bestellen", "/faq", "/support"] as const;
@@ -15,19 +16,21 @@ const FEED_SIZE = 40;
 const MAX_HITS_PER_SECOND = 50; // Schutz gegen künstliches Aufblähen
 const MAX_REF_KEYS = 300; // verschiedene Herkunfts-Domains pro Flush, Rest landet unter "andere"
 
+export type ProbeItem = { id: number; ts: number; category: ProbeCategory; sample: string };
 export type FeedItem = { id: number; ts: number; path: string; ref: string | null };
 
 type State = {
   seconds: Map<number, number>; // Unix-Sekunde → Aufrufe
   feed: FeedItem[];
   feedSeq: number;
+  probes: ProbeItem[];
   pending: Map<string, number>; // "kind|key|hourMs" → noch nicht gespeicherte Aufrufe
   timer?: NodeJS.Timeout;
   flushing?: Promise<void>;
 };
 
 const g = globalThis as unknown as { __traffic?: State };
-const state: State = (g.__traffic ??= { seconds: new Map(), feed: [], feedSeq: 0, pending: new Map() });
+const state: State = (g.__traffic ??= { seconds: new Map(), feed: [], feedSeq: 0, probes: [], pending: new Map() });
 
 export function isTrackedPath(p: string): boolean {
   return (TRACKED_PATHS as readonly string[]).includes(p);
@@ -81,6 +84,19 @@ export function recordHit(path: string, ref: string | null, now = Date.now()): b
   }
   ensureTimer();
   return true;
+}
+
+/**
+ * Angriffsversuch zählen (Kategorie, Stunde) und ins Log schreiben. sample = angefragter Pfad o. Ä., nie eine IP.
+ */
+export function recordProbe(category: ProbeCategory, sample: string, now = Date.now()) {
+  state.probes ??= [];
+  state.probes.push({ id: (state.feedSeq = (state.feedSeq ?? 0) + 1), ts: now, category, sample });
+  if (state.probes.length > 30) state.probes.splice(0, state.probes.length - 30);
+  const key = `probe|${category}|${hourStart(now)}`;
+  state.pending.set(key, (state.pending.get(key) ?? 0) + 1);
+  ensureTimer();
+  securityLog(`${PROBE_LABEL[category]}: ${sample}`);
 }
 
 /** Ausstehende Stundensummen in die Datenbank schreiben. */
@@ -150,6 +166,8 @@ type History = {
   days: { day: string; n: number }[];
   topPages: { key: string; n: number }[];
   topRefs: { key: string; n: number }[];
+  topProbes: { key: string; n: number }[];
+  probes24h: number;
   todayViews: number;
   todayOrderPageViews: number;
   orders: { day: string; created: number; paid: number; revenueCents: number }[];
@@ -189,10 +207,10 @@ async function history(now: number): Promise<History> {
   }
 
   const since24 = now - 24 * 3_600_000;
-  const top = (kind: string) => {
+  const top = (kind: string, limit = 8) => {
     const m = new Map<string, number>();
     for (const r of all) if (r.kind === kind && r.hour >= hourStart(since24)) m.set(r.key, (m.get(r.key) ?? 0) + r.count);
-    return [...m].map(([key, n]) => ({ key, n })).sort((a, b) => b.n - a.n).slice(0, 8);
+    return [...m].map(([key, n]) => ({ key, n })).sort((a, b) => b.n - a.n).slice(0, limit);
   };
 
   const today = dayKey(now);
@@ -215,6 +233,8 @@ async function history(now: number): Promise<History> {
     days: [...dayMap].map(([day, n]) => ({ day, n })),
     topPages: top("page"),
     topRefs: top("ref"),
+    topProbes: top("probe", 20),
+    probes24h: top("probe", 20).reduce((a, p) => a + p.n, 0),
     todayViews: todayPages.reduce((a, r) => a + r.count, 0),
     todayOrderPageViews: todayPages.filter((r) => r.key === "/bestellen").reduce((a, r) => a + r.count, 0),
     orders: [...orderMap].map(([day, v]) => ({ day, ...v })),
@@ -234,6 +254,7 @@ export async function trafficSnapshot(now = Date.now()) {
     last5m: sumSeconds(nowSec - 300, nowSec),
     last60m: sumSeconds(nowSec - 3600, nowSec),
     feed: [...state.feed].reverse(),
+    probeFeed: [...(state.probes ?? [])].reverse(),
     ...(await history(now)),
   };
 }

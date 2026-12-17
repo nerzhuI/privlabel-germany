@@ -22,8 +22,10 @@ export async function register() {
   }
 
   // Beim Herunterfahren noch nicht gespeicherte Besucherzahlen sichern
-  const { flushTrafficOnExit } = await import("./lib/traffic");
+  const { flushTrafficOnExit, recordProbe } = await import("./lib/traffic");
   flushTrafficOnExit();
+  const { onExploitScan } = await import("./lib/logBuffer");
+  onExploitScan((detail) => recordProbe("server-action", detail));
 
   const { sendDueReminders } = await import("./lib/reminders");
   const run = () =>

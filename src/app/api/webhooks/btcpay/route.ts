@@ -2,6 +2,7 @@ import { db, logEvent } from "@/lib/db";
 import { markPaidAndFulfill } from "@/lib/fulfillment";
 import { notifyPaymentProblem } from "@/lib/notify";
 import { fetchInvoice, invoiceMatchesOrder, verifyBtcpaySignature } from "@/lib/payments/btcpay";
+import { recordProbe } from "@/lib/traffic";
 
 // BTCPay meldet hier Statuswechsel einer Rechnung.
 // In BTCPay unter Store → Webhooks anlegen: URL = <APP_URL>/api/webhooks/btcpay, Secret = BTCPAY_WEBHOOK_SECRET.
@@ -11,6 +12,7 @@ type WebhookEvent = { type?: string; invoiceId?: string; deliveryId?: string; is
 export async function POST(req: Request) {
   const raw = await req.text();
   if (!verifyBtcpaySignature(raw, req.headers.get("btcpay-sig"))) {
+    recordProbe("webhook", "BTCPay");
     return new Response("Ungültige Signatur", { status: 401 });
   }
 

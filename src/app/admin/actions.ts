@@ -17,6 +17,7 @@ import {
   saveBatchPdf,
 } from "@/lib/batches";
 import { attachManualLabel, fulfill, normalizeShipmentNo } from "@/lib/fulfillment";
+import { recordProbe } from "@/lib/traffic";
 import { dummyVerify, hashPassword, normalizeUsername, passwordProblem, verifyPassword } from "@/lib/password";
 import { clientIp, hit, reset } from "@/lib/rateLimit";
 import { ADMIN_EVENT_KEYS, type AdminEvent, mailCustomerSupportReply, sendTestMail } from "@/lib/notify";
@@ -48,6 +49,7 @@ export async function login(_prev: FormState, formData: FormData): Promise<FormS
   const byUser = hit(`login-user:${username}`, 10, 15 * 60_000);
   if (!byIp.ok || !byUser.ok) {
     const min = Math.ceil(Math.max(byIp.ok ? 0 : byIp.retryAfterSec, byUser.ok ? 0 : byUser.retryAfterSec) / 60);
+    recordProbe("login-lock", `Benutzer ${JSON.stringify(username)}${byIp.ok ? "" : " (zu viele Versuche von einer Adresse)"}`);
     return { error: `Zu viele Versuche. Bitte in ${min} Minuten erneut versuchen.` };
   }
 
@@ -55,7 +57,10 @@ export async function login(_prev: FormState, formData: FormData): Promise<FormS
   const user = await db.adminUser.findUnique({ where: { username } });
   // Bei unbekanntem Namen trotzdem rechnen, damit die Antwortzeit nicht verrät, ob es ihn gibt
   const ok = user ? await verifyPassword(password, user.passwordHash) : await dummyVerify(password);
-  if (!user || !ok) return { error: "Benutzername oder Passwort falsch" };
+  if (!user || !ok) {
+    recordProbe("admin-login", `Benutzer ${JSON.stringify(username)}${user ? "" : " (existiert nicht)"}`);
+    return { error: "Benutzername oder Passwort falsch" };
+  }
 
   reset(`login-user:${username}`);
   await db.adminUser.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });

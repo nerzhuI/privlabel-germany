@@ -10,7 +10,7 @@ export type LogEntry = { seq: number; ts: number; level: LogLevel; text: string 
 const MAX_ENTRIES = 3000;
 const MAX_TEXT = 4000;
 
-type Buffer = { entries: LogEntry[]; seq: number; installed: boolean };
+type Buffer = { entries: LogEntry[]; seq: number; installed: boolean; onExploitScan?: (detail: string) => void };
 const g = globalThis as unknown as { __logBuffer?: Buffer };
 const buf: Buffer = (g.__logBuffer ??= { entries: [], seq: 0, installed: false });
 
@@ -36,6 +36,16 @@ export function installConsoleCapture() {
   for (const [method, level] of map) {
     const original = (console[method] as (...args: unknown[]) => void).bind(console);
     (console as unknown as Record<string, unknown>)[method] = (...args: unknown[]) => {
+      // Next.js meldet ungültige Server-Action-IDs (typisch für Exploit-Scanner) mit langem Stacktrace.
+      // Stattdessen eine kurze Sicherheitsmeldung (src/lib/security.ts) und Zählung auf der Traffic-Seite.
+      const first = args.map((a) => (a instanceof Error ? a.message : typeof a === "string" ? a : "")).join(" ");
+      if (buf.onExploitScan && first.includes("Server Reference ID did not match the expected format")) {
+        const received = first.match(/Received (.{0,100})\./)?.[1] ?? "";
+        try {
+          buf.onExploitScan(`ungültige Server-Reference ${received}`.trim());
+          return;
+        } catch {}
+      }
       original(...args);
       try {
         pushLog(level, format(...args));
@@ -43,6 +53,11 @@ export function installConsoleCapture() {
     };
   }
   pushLog("info", "[log] Server gestartet, Logviewer aktiv");
+}
+
+/** Wird in instrumentation.ts gesetzt: zählt ungültige Server-Action-Anfragen als Angriffsversuch. */
+export function onExploitScan(fn: (detail: string) => void) {
+  buf.onExploitScan = fn;
 }
 
 /** Einträge nach einer bestimmten Nummer (für das Nachladen im Browser). */

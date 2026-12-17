@@ -2,6 +2,7 @@ import { db, logEvent } from "@/lib/db";
 import { PAYPAL_PROVIDER_IDS, verifyPayPalWebhook } from "@/lib/payments/paypal";
 import { notifyPaymentProblem } from "@/lib/notify";
 import { settlePayPalOrder } from "@/lib/payments/paypalSettle";
+import { recordProbe } from "@/lib/traffic";
 
 // PayPal-Webhook. Im PayPal-Entwicklerportal unter der App anlegen:
 // URL = <APP_URL>/api/webhooks/paypal, Ereignisse: CHECKOUT.ORDER.APPROVED, PAYMENT.CAPTURE.COMPLETED,
@@ -15,7 +16,10 @@ type WebhookEvent = {
 
 export async function POST(req: Request) {
   const raw = await req.text();
-  if (!(await verifyPayPalWebhook(req.headers, raw))) return new Response("Ungültige Signatur", { status: 401 });
+  if (!(await verifyPayPalWebhook(req.headers, raw))) {
+    recordProbe("webhook", "PayPal");
+    return new Response("Ungültige Signatur", { status: 401 });
+  }
 
   const event = JSON.parse(raw) as WebhookEvent;
   // Bei Bestell-Ereignissen ist resource.id die PayPal-Order, bei Abbuchungen steht sie in related_ids
