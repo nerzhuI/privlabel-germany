@@ -182,16 +182,16 @@ export default async function OrderPage({ params }: { params: Promise<{ token: s
               </p>
             )}
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              {order.labelPath && <LabelDownload token={token} isLetter={isLetter} />}
-              {tracking && (
+            {/* Label-Download steht oben unter dem Status (nur einmal auf der Seite) */}
+            {tracking && (
+              <div className="grid gap-3">
                 <a href={tracking} target="_blank" rel="noreferrer" className="btn-secondary group">
                   <Radar className="h-4 w-4" />
                   Sendung verfolgen
                   <ExternalLink className="h-3.5 w-3.5 opacity-50 transition duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
                 </a>
-              )}
-            </div>
+              </div>
+            )}
           </section>
         )}
 
