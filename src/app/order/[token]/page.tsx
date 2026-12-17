@@ -63,8 +63,8 @@ export default async function OrderPage({ params }: { params: Promise<{ token: s
   // Päckchen haben keine Sendungsverfolgung
   const tracking = order.shipmentNo && product?.tracking !== false ? trackingUrl(order.shipmentNo) : null;
   let hero = HERO[order.status] ?? HERO.PENDING_PAYMENT;
-  // Abgelaufene Bitcoin-Rechnung: klarer sagen, was passiert ist
-  if (order.status === "CANCELLED" && !order.shipmentNo && order.paymentProvider === "btcpay") {
+  // Abgelaufene Bitcoin-Rechnung oder Stripe-Zahlseite: klarer sagen, was passiert ist
+  if (order.status === "CANCELLED" && !order.shipmentNo && (order.paymentProvider === "btcpay" || order.paymentProvider === "stripe")) {
     hero = { ...hero, title: "Zahlungsfrist abgelaufen", text: "Für diese Bestellung ist keine Zahlung eingegangen. Bestell einfach neu." };
   }
   const waiting = order.status === "PENDING_PAYMENT" || order.status === "PAID";
@@ -126,15 +126,15 @@ export default async function OrderPage({ params }: { params: Promise<{ token: s
         {order.status === "PENDING_PAYMENT" && order.paymentUrl && (
           <section className="card animate-fade-up space-y-4 p-6 text-center" style={delay(320)}>
             <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-forest/40 text-mint">
-              {order.paymentProvider === "btcpay" ? <Bitcoin className="h-6 w-6" /> : order.paymentProvider === "paypal_card" ? <CreditCard className="h-6 w-6" /> : <Wallet className="h-6 w-6" />}
+              {order.paymentProvider === "btcpay" ? <Bitcoin className="h-6 w-6" /> : order.paymentProvider === "paypal_card" || order.paymentProvider === "stripe" ? <CreditCard className="h-6 w-6" /> : <Wallet className="h-6 w-6" />}
             </span>
             <p className="text-sm text-mint/60">
               {order.paymentProvider === "btcpay"
                 ? "Hast du schon bezahlt? Dann wartet die Zahlung nur noch auf die Bestätigung im Bitcoin-Netz, meist 10 bis 30 Minuten. Falls nicht, geht es hier zur Rechnung."
-                : "Die Zahlung ist noch nicht abgeschlossen. Hast du bei PayPal abgebrochen oder das Fenster geschlossen, kannst du hier weitermachen."}
+                : `Die Zahlung ist noch nicht abgeschlossen. Hast du bei ${order.paymentProvider === "stripe" ? "der Kartenzahlung" : "PayPal"} abgebrochen oder das Fenster geschlossen, kannst du hier weitermachen.`}
             </p>
             <a href={order.paymentUrl} className="btn-primary group">
-              {order.paymentProvider === "btcpay" ? "Zur Bitcoin-Rechnung" : order.paymentProvider === "paypal_card" ? "Weiter zur Kartenzahlung" : "Weiter zu PayPal"}
+              {order.paymentProvider === "btcpay" ? "Zur Bitcoin-Rechnung" : order.paymentProvider === "paypal_card" || order.paymentProvider === "stripe" ? "Weiter zur Zahlung" : "Weiter zu PayPal"}
               <ExternalLink className="h-4 w-4 opacity-60 transition duration-300 group-hover:translate-x-0.5" />
             </a>
           </section>

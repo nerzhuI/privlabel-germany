@@ -25,6 +25,8 @@ export const ENV_FIELDS: EnvField[] = [
   { group: "PayPal", key: "PAYPAL_WEBHOOK_ID", label: "Webhook-ID", type: "text", hint: "Ohne Webhook-ID werden Webhooks abgelehnt" },
   { group: "PayPal", key: "PAYPAL_SANDBOX", label: "Sandbox", type: "bool", hint: "false = Live-Konto; leer = Sandbox" },
   { group: "PayPal", key: "PAYPAL_BRAND_NAME", label: "Name auf der PayPal-Seite", type: "text" },
+  { group: "Stripe", key: "STRIPE_SECRET_KEY", label: "Geheimschlüssel", type: "secret", hint: "Eingeschränkter Schlüssel rk_live_… (oder sk_live_…); rk_test_… für Tests" },
+  { group: "Stripe", key: "STRIPE_WEBHOOK_SECRET", label: "Webhook-Signaturgeheimnis", type: "secret", hint: "whsec_… vom Webhook-Endpunkt; ohne werden Webhooks abgelehnt" },
   { group: "BTCPay", key: "BTCPAY_URL", label: "Server-Adresse", type: "url" },
   { group: "BTCPay", key: "BTCPAY_STORE_ID", label: "Store-ID", type: "text" },
   { group: "BTCPay", key: "BTCPAY_API_KEY", label: "API-Key", type: "secret" },
@@ -191,6 +193,9 @@ export async function settingMeta(): Promise<Record<string, { updatedBy: string 
 export function envValueProblem(field: EnvField, value: string): string | null {
   if (value.length > 2000) return "Zu lang";
   if (/[\r\n\0]/.test(value)) return "Keine Zeilenumbrüche";
+  if (field.key === "STRIPE_SECRET_KEY" && !/^(sk|rk)_(live|test)_[A-Za-z0-9]{10,}$/.test(value))
+    return "Erwartet einen Stripe-Geheimschlüssel (rk_live_… oder sk_live_…), nicht den veröffentlichbaren pk_…";
+  if (field.key === "STRIPE_WEBHOOK_SECRET" && !/^whsec_[A-Za-z0-9]{10,}$/.test(value)) return "Erwartet whsec_…";
   switch (field.type) {
     case "int":
       return /^\d{1,6}$/.test(value) ? null : "Bitte eine ganze Zahl";

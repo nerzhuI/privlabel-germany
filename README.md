@@ -139,6 +139,24 @@ mit `PRAGMA secure_delete`, damit die Daten nicht in freien SQLite-Seiten lesbar
 Bestellungen wird entfernt; das Sammel-PDF wird gelöscht, sobald ein Auftrag abgeschlossen ist.
 Nicht erfasst: BTCPay-Rechnung, der Kauf bei DHL und bereits heruntergeladene CSV-Dateien.
 
+## Stripe (Karte, Apple Pay, Google Pay)
+
+Zahlart `stripe`, aktiv sobald `STRIPE_SECRET_KEY` gesetzt ist (`src/lib/payments/stripe.ts`, Checkout per Weiterleitung,
+kein Stripe-JavaScript im Shop, kein npm-Paket). Welche Zahlmethoden erscheinen, steuert das Stripe-Dashboard
+(Einstellungen → Zahlungsmethoden; empfohlen: Karten, Apple Pay, Google Pay; SEPA-Lastschrift und Link aus).
+
+1. Eingeschränkten Schlüssel anlegen: Checkout Sessions *Schreiben*, PaymentIntents *Lesen*, sonst nichts.
+   Als `STRIPE_SECRET_KEY` (im Admin unter Konfiguration oder in der `.env`).
+2. Webhook-Endpunkt `<APP_URL>/api/webhooks/stripe` mit den Ereignissen `checkout.session.completed`,
+   `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`,
+   `charge.refunded`, `charge.dispute.created`; Signaturgeheimnis `whsec_…` als `STRIPE_WEBHOOK_SECRET`.
+
+Ablauf: Checkout-Session (Bestell-ID, Produktname, Betrag) → Kunde zahlt bei Stripe → Rücksprung
+`/api/payments/stripe/return` fragt die Session bei Stripe ab und prüft Bestell-ID, Betrag und Währung → erst dann
+Label. Der Webhook macht dasselbe, falls der Rücksprung fehlt. Abgelaufene Zahlseiten (24 h) stornieren die Bestellung.
+Erstattungen laufen über das Stripe-Dashboard und werden protokolliert; Rückbuchungen lösen eine Admin-Benachrichtigung
+aus. `STRIPE_API_BASE` nur für Tests.
+
 ## PayPal und Kreditkarte
 
 Zahlarten `paypal` und `paypal_card`, aktiv sobald `PAYPAL_CLIENT_ID` und `PAYPAL_CLIENT_SECRET` gesetzt sind

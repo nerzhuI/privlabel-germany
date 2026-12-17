@@ -435,6 +435,6 @@ function iconSize(i: number, count: number) {
 }
 
 function PaymentIcon({ id }: { id: string }) {
-  const Icon = id === "btcpay" ? Bitcoin : id === "paypal_card" ? CreditCard : id === "paypal" ? Wallet : FlaskConical;
+  const Icon = id === "btcpay" ? Bitcoin : id === "paypal_card" || id === "stripe" ? CreditCard : id === "paypal" ? Wallet : FlaskConical;
   return <Icon className="h-5 w-5 shrink-0 text-jade" />;
 }

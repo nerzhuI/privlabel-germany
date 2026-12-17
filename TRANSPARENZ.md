@@ -29,7 +29,7 @@ Datenmodell: `prisma/schema.prisma`, Modell `Order`.
 | Support-Anfragen | nur wenn der Kunde schreibt | nein |
 
 Nicht gespeichert werden u. a.: IP-Adressen zu Bestellungen, Browser-Daten, Zahlungsdaten wie Kartennummern
-(die gibt der Kunde direkt bei PayPal ein), Passwörter von Kunden (es gibt keine Kundenkonten).
+(die gibt der Kunde direkt bei PayPal bzw. Stripe ein), Passwörter von Kunden (es gibt keine Kundenkonten).
 
 Der Zugang zur Bestellung ist ein zufälliger, nicht erratbarer Link (24 Byte, `src/app/actions.ts`). Wer den Link
 hat, kann die Bestellung sehen und löschen; deshalb wird er nirgendwohin mitgeschickt
@@ -59,6 +59,7 @@ gekaufte Label bei DHL oder die Zahlung bei PayPal.
 | DHL / Deutsche Post | Empfänger, Absender (Standard: unsere Firma), Produkt – nötig für das Label | `src/lib/dhlCsv.ts` |
 | PayPal | nur Betrag und Bestell-ID; keine Adresse, keine E-Mail | `src/lib/payments/paypal.ts` |
 | BTCPay Server (selbst betrieben) | nur Betrag und Bestell-ID | `src/lib/payments/btcpay.ts` |
+| Stripe (Karte, Apple Pay, Google Pay) | Betrag, Bestell-ID, Produktname; die E-Mail nur, wenn du sie bei der Bestellung angegeben hast. Auf der Zahlseite von Stripe fragt Stripe selbst nach einer E-Mail-Adresse und den Kartendaten; beides sehen wir nicht und speichern es nicht | `src/lib/payments/stripe.ts` |
 | E-Mail-Anbieter (SMTP) | E-Mail-Adresse und Inhalt der Benachrichtigung, nur wenn der Kunde eine E-Mail angegeben hat | `src/lib/mail.ts` |
 
 ## E-Mails

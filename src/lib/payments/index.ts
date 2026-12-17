@@ -2,6 +2,7 @@ import type { Order } from "@prisma/client";
 import { getShopSettings } from "../settings";
 import { btcpayProvider } from "./btcpay";
 import { paypalCardProvider, paypalProvider } from "./paypal";
+import { stripeProvider } from "./stripe";
 
 export type PaymentStart = {
   ref: string;
@@ -43,7 +44,7 @@ const testProvider: PaymentProvider = {
 };
 
 // Reihenfolge = Reihenfolge im Bestellformular
-const providers: PaymentProvider[] = [paypalProvider, paypalCardProvider, btcpayProvider, testProvider];
+const providers: PaymentProvider[] = [paypalProvider, stripeProvider, paypalCardProvider, btcpayProvider, testProvider];
 
 /** Alle Zahlarten, die im Shop vorkommen können (für den Admin), mit Status. */
 export async function paymentProviderStatus() {
