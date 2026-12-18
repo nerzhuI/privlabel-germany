@@ -143,6 +143,12 @@ mit `PRAGMA secure_delete`, damit die Daten nicht in freien SQLite-Seiten lesbar
 Bestellungen wird entfernt; das Sammel-PDF wird gelöscht, sobald ein Auftrag abgeschlossen ist.
 Nicht erfasst: BTCPay-Rechnung, der Kauf bei DHL und bereits heruntergeladene CSV-Dateien.
 
+**Automatische Löschung** (`src/lib/retention.ts`, Fristen in `src/lib/retentionRules.ts`, stündlich aus
+`src/instrumentation.ts`): Label bereitgestellt (`Order.fulfilledAt`) + 14 Tage, unbezahlt + 7 Tage, storniert + 14 Tage,
+Support-Anfragen ohne Bestellung 30 Tage nach der letzten Nachricht. Bezahlte Bestellungen ohne Label (PAID/FAILED)
+werden nie automatisch gelöscht. Eine Support-Nachricht jünger als 7 Tage schiebt die Löschung auf. Ergebnis als
+Sammeleintrag im Admin-Protokoll. Fristen nur zusammen mit FAQ (`src/components/home/Faq.tsx`) und TRANSPARENZ.md ändern.
+
 ## Stripe (Karte, Apple Pay, Google Pay)
 
 Zahlart `stripe`, aktiv sobald `STRIPE_SECRET_KEY` gesetzt ist (`src/lib/payments/stripe.ts`, Checkout per Weiterleitung,

@@ -29,3 +29,12 @@ export async function deleteOrderCompletely(orderId: string) {
   if (order.labelPath) await rm(order.labelPath, { force: true });
   if (order.batchId) await refreshBatchStatus(order.batchId);
 }
+
+/** Support-Anfrage ohne Bestellung samt Nachrichten löschen. */
+export async function deleteTicketCompletely(ticketId: string) {
+  await db.$transaction(async (tx) => {
+    if (process.env.DATABASE_URL?.startsWith("file:")) await tx.$queryRawUnsafe("PRAGMA secure_delete = ON");
+    await tx.supportMessage.deleteMany({ where: { ticketId } });
+    await tx.supportTicket.delete({ where: { id: ticketId } });
+  });
+}

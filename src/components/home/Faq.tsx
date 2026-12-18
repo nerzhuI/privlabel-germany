@@ -1,6 +1,7 @@
 import { LifeBuoy, Plus } from "lucide-react";
 import Link from "next/link";
 import { delay } from "@/components/ui";
+import { RETENTION } from "@/lib/retentionRules";
 import { TRANSPARENCY_URL } from "@/lib/site";
 import { SectionHead } from "./HowItWorks";
 
@@ -30,22 +31,46 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
     a: "Schreib uns über die Hilfe auf deiner Bestellseite, solange die Sendung noch nicht abgegeben ist. Paketlabels lassen sich bei DHL nur bis zum Tagesabschluss stornieren. Bei Briefmarken prüfen wir eine Erstattung im Einzelfall.",
   },
   {
-    q: "Welche Daten speichert ihr?",
+    q: "Welche Daten speichert ihr – und wie lange?",
     a: (
-      <>
-        Bestellung, Empfängeradresse, Sendungsnummer, Zahlungsreferenz und, falls angegeben, deine E-Mail. Die
-        Empfängeradresse geht an DHL, weil sie für die Zustellung nötig ist. Kein Kundenkonto, kein Tracking, keine
-        Cookies. Was genau gespeichert wird und wohin es geht, kannst du im{" "}
-        <a href={TRANSPARENCY_URL} target="_blank" rel="noopener noreferrer" className="text-jade hover:underline">
-          öffentlichen Quellcode nachlesen
-        </a>
-        .
-      </>
+      <div className="space-y-3">
+        <p className="font-medium text-mint/90">
+          Nur so lange, bis du dein Label hast. Danach wird alles gelöscht: endgültig, ohne Archiv, ohne Kopie.
+        </p>
+        <p>
+          Für deine Bestellung brauchen wir nur die Empfängeradresse, ggf. deinen eigenen Absender, das Produkt, die
+          Zahlungsreferenz und – nur wenn du sie angibst – deine E-Mail. Kein Kundenkonto, kein Tracking, keine Cookies.
+        </p>
+        <ul className="list-disc space-y-1.5 pl-5">
+          <li>
+            <b className="text-mint/85">Sofort, wenn du willst:</b> Beim Herunterladen des Labels ein Häkchen setzen oder auf
+            deiner Bestellseite „Alle Bestelldaten löschen“ klicken.
+          </li>
+          <li>
+            <b className="text-mint/85">Spätestens {RETENTION.labelDays} Tage nach Bereitstellung des Labels</b> löschen wir
+            automatisch alles zu deiner Bestellung, auch die Label-Datei. Das genaue Datum steht auf deiner Bestellseite.
+          </li>
+          <li>
+            <b className="text-mint/85">Nicht bezahlte Bestellungen</b> löschen wir nach {RETENTION.unpaidDays} Tagen,
+            stornierte nach {RETENTION.cancelledDays} Tagen.
+          </li>
+        </ul>
+        <p>
+          Nur wenn gerade eine Support-Anfrage zu deiner Bestellung läuft, warten wir mit dem Löschen, bis sie{" "}
+          {RETENTION.supportQuietDays} Tage ruht. Außerhalb unseres Shops liegen nur: die Empfängeradresse bei DHL bzw. der
+          Deutschen Post (sie muss aufs Label) und deine Zahlung beim Zahlungsanbieter. Wie das alles umgesetzt ist, kannst du
+          im{" "}
+          <a href={TRANSPARENCY_URL} target="_blank" rel="noopener noreferrer" className="text-jade hover:underline">
+            öffentlichen Quellcode nachlesen
+          </a>
+          .
+        </p>
+      </div>
     ),
   },
   {
     q: "Kann ich meine Daten löschen?",
-    a: "Ja, jederzeit selbst: Auf deiner Bestellseite ganz unten unter „Bestellung und Daten löschen“. Wir entfernen dann alles zu dieser Bestellung, auch Label und Support-Verlauf. Ist dein Label noch nicht fertig, musst du das zusätzlich mit „delete“ bestätigen, denn danach können wir eine Zahlung keiner Bestellung mehr zuordnen.",
+    a: "Ja, jederzeit selbst: Auf deiner Bestellseite ganz unten unter „Bestellung und Daten löschen“ (oder oben über „Alle Bestelldaten löschen“, sobald dein Label fertig ist). Wir entfernen dann alles zu dieser Bestellung, auch Label und Support-Verlauf. Ist dein Label noch nicht fertig, musst du das zusätzlich mit „delete“ bestätigen, denn danach können wir eine Zahlung keiner Bestellung mehr zuordnen.",
   },
   {
     q: "Ich habe meinen Bestell-Link verloren.",

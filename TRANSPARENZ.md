@@ -9,7 +9,9 @@ Zu jeder Aussage steht die Stelle im Code, an der man es nachlesen kann.
   geladen; Schriften und Bilder kommen vom eigenen Server.
 - **Nur anonyme Zugriffszahlen:** Summen pro Seite und Stunde, ohne IP, Cookie oder Kennung (siehe unten).
 - **Kunden bekommen keine Cookies.** Das einzige Cookie ist die Anmeldung im Admin-Bereich (`src/lib/adminAuth.ts`).
-- **Gespeichert wird nur, was für den Versand nötig ist**, und zwar so lange, bis die Bestellung gelöscht wird.
+- **Gespeichert wird nur, was für den Versand nötig ist, und nur so lange, bis das Label da ist:** spätestens 14 Tage
+  nach Bereitstellung des Labels wird alles automatisch gelöscht, unbezahlte Bestellungen nach 7 Tagen
+  (`src/lib/retentionRules.ts`, `src/lib/retention.ts`).
 - **Jede Bestellung kann vom Kunden selbst vollständig gelöscht werden**, ohne Begründung und ohne Rückfrage
   (Knopf „Bestellung löschen“ auf der Bestellseite, `src/lib/deleteOrder.ts`).
 
@@ -37,7 +39,7 @@ hat, kann die Bestellung sehen und löschen; deshalb wird er nirgendwohin mitges
 
 ## Löschen
 
-`src/lib/deleteOrder.ts` entfernt auf Knopfdruck:
+`src/lib/deleteOrder.ts` entfernt auf Knopfdruck (oder automatisch, siehe unten):
 
 - die Bestellung mit allen Feldern aus der Tabelle oben,
 - das komplette Bestellprotokoll,
@@ -48,6 +50,23 @@ hat, kann die Bestellung sehen und löschen; deshalb wird er nirgendwohin mitges
 Es bleibt keine Kopie und kein „anonymisierter Beleg“ zurück. Sammel-PDFs von DHL, auf denen mehrere Labels stehen,
 werden gelöscht, sobald der Sammelauftrag abgeschlossen ist (`src/lib/batches.ts`). In SQLite wird zusätzlich
 `secure_delete` verwendet, damit gelöschte Daten nicht in freien Bereichen der Datei lesbar bleiben.
+
+### Automatische Löschung
+
+Unabhängig davon, ob der Kunde selbst löscht, prüft der Server stündlich (`src/lib/retention.ts`) und löscht
+vollständig wie oben:
+
+| Bestellung | wird gelöscht |
+|---|---|
+| Label bereitgestellt | 14 Tage nach Bereitstellung des Labels (wird es ersetzt, ab dem neuen Label) |
+| nie bezahlt | 7 Tage nach der Bestellung |
+| storniert | 14 Tage nach der Stornierung |
+| bezahlt, Label noch offen oder fehlgeschlagen | nicht automatisch: Der Kunde hat bezahlt und bekommt sein Label |
+| Support-Anfrage ohne Bestellung | 30 Tage nach der letzten Nachricht |
+
+Läuft zu einer Bestellung gerade eine Support-Anfrage (Nachricht jünger als 7 Tage), wartet die Löschung, bis sie
+7 Tage ruht. Das Löschdatum steht auf der Bestellseite und in der E-Mail „Label ist fertig“. Im Admin-Protokoll steht
+danach nur die Anzahl der gelöschten Bestellungen, keine IDs.
 
 Nicht in der Hand dieses Shops liegen Daten, die bereits bei Dritten sind (siehe nächster Abschnitt), z. B. das
 gekaufte Label bei DHL oder die Zahlung bei PayPal.

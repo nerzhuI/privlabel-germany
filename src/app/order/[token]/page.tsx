@@ -26,6 +26,7 @@ import { NewTicketForm, ReplyForm } from "@/app/support/TicketForms";
 import { hasShipmentData } from "@/lib/deleteOrder";
 import { DeleteOrder } from "./DeleteOrder";
 import { LabelDownload } from "./LabelDownload";
+import { deletionDate } from "@/lib/retentionRules";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { CopyField } from "@/components/CopyField";
 import { Conversation, TicketBadge } from "@/components/support";
@@ -71,6 +72,8 @@ export default async function OrderPage({ params }: { params: Promise<{ token: s
   const waiting = order.status === "PENDING_PAYMENT" || order.status === "PAID";
   const isLetter = product?.kind === "LETTER";
   const activeTicket = order.tickets.find((t) => t.status !== "CLOSED");
+  const deleteOn = deletionDate(order);
+  const deleteOnText = deleteOn?.toLocaleDateString("de-DE", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Berlin" });
 
   const steps = isLetter
     ? [
@@ -108,6 +111,12 @@ export default async function OrderPage({ params }: { params: Promise<{ token: s
           <p className="mt-4 animate-fade-up text-sm text-mint/40" style={delay(280)}>
             {product?.name} · {formatPrice(order.priceCents)}
           </p>
+          {deleteOnText && order.status !== "FULFILLED" && (
+            <p className="mt-1 animate-fade-up text-xs text-mint/35" style={delay(290)}>
+              {order.status === "PENDING_PAYMENT" ? "Ohne Zahlung löschen wir diese Bestellung" : "Wir löschen diese Bestellung"} am {deleteOnText} automatisch
+              und vollständig.
+            </p>
+          )}
         </section>
 
         {/* Label fertig: Download und Löschen direkt oben, ohne Scrollen */}
@@ -124,8 +133,9 @@ export default async function OrderPage({ params }: { params: Promise<{ token: s
               />
             </div>
             <p className="max-w-sm text-center text-xs text-mint/40">
-              Beim Herunterladen kannst du wählen, ob wir danach alles zu dieser Bestellung löschen. Dein {isLetter ? "Porto" : "Label"} bleibt
-              gültig.
+              Beim Herunterladen kannst du wählen, ob wir danach alles zu dieser Bestellung löschen. Spätestens am{" "}
+              <b className="font-medium text-mint/70">{deleteOnText}</b> löschen wir automatisch alles, auch die {isLetter ? "Marke" : "Label"}-Datei:
+              Lade sie vorher herunter. Dein {isLetter ? "Porto" : "Label"} bleibt gültig.
             </p>
           </div>
         ) : (

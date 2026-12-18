@@ -28,6 +28,8 @@ model Order {
   shippingProvider String?
   shipmentNo      String?  @unique
   labelPath       String?
+  // Wann das Label bereitgestellt (oder zuletzt ersetzt) wurde; ab hier läuft die Löschfrist (src/lib/retention.ts)
+  fulfilledAt     DateTime?
   errorMessage    String?
   // Zahlungserinnerung per E-Mail verschickt (höchstens einmal)
   reminderSentAt  DateTime?

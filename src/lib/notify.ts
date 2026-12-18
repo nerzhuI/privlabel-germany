@@ -2,6 +2,7 @@ import type { Order, SupportTicket } from "@prisma/client";
 import { db, logEvent } from "./db";
 import { type Mail, sendInBackground, sendMail } from "./mail";
 import { buyInfo, formatPrice, getProduct, trackingUrl } from "./products";
+import { deletionDate } from "./retentionRules";
 
 // Alle E-Mails des Shops an einer Stelle:
 //  - an Kunden (nur wenn sie eine E-Mail angegeben haben): Zahlung eingegangen, Label fertig, Support-Antwort
@@ -119,6 +120,7 @@ export function mailCustomerLabelReady(order: Order) {
           "Label herunterladen und ausdrucken:",
           link,
           ...(tracking ? ["Sendung verfolgen:", tracking] : product?.tracking === false ? ["Hinweis: Dieses Produkt hat keine Sendungsverfolgung."] : []),
+          `Spätestens am ${deletionDate(order)?.toLocaleDateString("de-DE", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Berlin" })} löschen wir alle Daten zu dieser Bestellung automatisch, auch das Label. Lade es vorher herunter. Du kannst auch sofort selbst löschen (Link oben).`,
           "Viele Grüße",
           shopName(),
         ],

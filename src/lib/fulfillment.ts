@@ -74,7 +74,7 @@ export async function attachManualLabel(orderId: string, shipmentNo: string | nu
   try {
     await db.order.update({
       where: { id: order.id },
-      data: { status: "FULFILLED", shippingProvider: "manual", shipmentNo, labelPath, errorMessage: null },
+      data: { status: "FULFILLED", shippingProvider: "manual", shipmentNo, labelPath, errorMessage: null, fulfilledAt: new Date() },
     });
   } catch (err) {
     if ((err as { code?: string }).code === "P2002") throw new Error("Diese Sendungsnummer ist schon einer anderen Bestellung zugeordnet");
@@ -120,6 +120,7 @@ export async function fulfill(orderId: string) {
         shipmentNo: result.shipmentNo,
         labelPath,
         errorMessage: null,
+        fulfilledAt: new Date(),
       },
     });
     mailCustomerLabelReady(await db.order.findUniqueOrThrow({ where: { id: order.id } }));

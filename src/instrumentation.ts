@@ -34,4 +34,10 @@ export async function register() {
       .catch((err) => console.error("[reminder] Fehler:", err));
   g.__reminderTimer = setInterval(run, Number(process.env.REMINDER_INTERVAL_SECONDS ?? 60) * 1000);
   g.__reminderTimer.unref?.();
+
+  // Automatische Löschung abgelaufener Bestellungen (src/lib/retention.ts): kurz nach dem Start, dann stündlich
+  const { runRetention } = await import("./lib/retention");
+  const purge = () => runRetention().catch((err) => console.error("[retention] Fehler:", err instanceof Error ? err.message : err));
+  setTimeout(purge, 60_000).unref?.();
+  setInterval(purge, 60 * 60_000).unref?.();
 }
