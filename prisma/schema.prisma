@@ -150,3 +150,15 @@ model TrafficHour {
   @@id([kind, key, hour])
   @@index([hour])
 }
+
+// Wer hat im Admin wann was gemacht (src/lib/audit.ts). Ohne IP. Einträge älter als 180 Tage werden gelöscht.
+// actor = Admin-Benutzername (bei fehlgeschlagenen Logins der eingegebene Name), detail = kurze Beschreibung ohne Geheimnisse
+model AuditLog {
+  id     String   @id @default(cuid())
+  at     DateTime @default(now())
+  actor  String?
+  action String
+  detail String?
+
+  @@index([at])
+}

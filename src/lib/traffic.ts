@@ -4,6 +4,7 @@
 //
 // Live-Werte (letzte Stunde, Sekundengenau) liegen nur im Arbeitsspeicher. Stundensummen werden jede Minute in die
 // Tabelle TrafficHour geschrieben und bleiben damit über Neustarts erhalten.
+import { auditThrottled } from "./audit";
 import { db } from "./db";
 import { PROBE_LABEL, type ProbeCategory, securityLog } from "./security";
 
@@ -27,6 +28,8 @@ type State = {
   pending: Map<string, number>; // "kind|key|hourMs" → noch nicht gespeicherte Aufrufe
   timer?: NodeJS.Timeout;
   flushing?: Promise<void>;
+  probeHour?: number;
+  probeCount?: number;
 };
 
 const g = globalThis as unknown as { __traffic?: State };
@@ -97,7 +100,18 @@ export function recordProbe(category: ProbeCategory, sample: string, now = Date.
   state.pending.set(key, (state.pending.get(key) ?? 0) + 1);
   ensureTimer();
   securityLog(`${PROBE_LABEL[category]}: ${sample}`);
+
+  // Per E-Mail melden (höchstens einmal pro Stunde): gefälschte Webhooks und auffällige Wellen
+  if (category === "webhook") auditThrottled(`webhook:${sample}`, "SECURITY", null, `Webhook mit falscher Signatur: ${sample}`);
+  const hour = hourStart(now);
+  if (state.probeHour !== hour) Object.assign(state, { probeHour: hour, probeCount: 0 });
+  state.probeCount = (state.probeCount ?? 0) + 1;
+  if (state.probeCount === PROBE_ALERT_PER_HOUR) {
+    auditThrottled("probe-wave", "SECURITY", null, `Mehr als ${PROBE_ALERT_PER_HOUR} Angriffsversuche in dieser Stunde (Scanner-Welle). Details unter Traffic.`);
+  }
 }
+
+const PROBE_ALERT_PER_HOUR = 300;
 
 /** Ausstehende Stundensummen in die Datenbank schreiben. */
 export async function flushTraffic(): Promise<void> {

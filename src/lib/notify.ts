@@ -15,6 +15,8 @@ export const ADMIN_EVENTS = {
   SUPPORT_MESSAGE: { label: "Support", hint: "neue Anfrage oder Kundennachricht" },
   PAYMENT_PROBLEM: { label: "Zahlungsproblem", hint: "abgelehnt, erstattet, zurückgebucht" },
   ORDER_DELETED: { label: "Bestellung vom Kunden gelöscht", hint: "z. B. bevor das Label gekauft war" },
+  SECURITY: { label: "Sicherheit", hint: "Login-Sperren, Änderungen an Zugängen und Konfiguration, CSV-Export, Angriffswellen" },
+  ADMIN_LOGIN: { label: "Anmeldung im Admin", hint: "jede erfolgreiche Anmeldung, auch die eigene" },
 } as const;
 export type AdminEvent = keyof typeof ADMIN_EVENTS;
 export const ADMIN_EVENT_KEYS = Object.keys(ADMIN_EVENTS) as AdminEvent[];

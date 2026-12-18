@@ -80,6 +80,18 @@ Für die Fehlersuche gibt es im Admin einen Logviewer (`src/lib/logBuffer.ts`): 
 ebenfalls nur im Arbeitsspeicher. Zu Bestellungen steht dort nur eine gekürzte Bestell-ID und das Ereignis (z. B.
 „bezahlt“, „Label erstellt“), keine Namen, Adressen oder E-Mail-Adressen.
 
+Dasselbe Server-Log bewahrt der Server zur Fehlersuche und Angriffserkennung 14 Tage auf (Systemprotokoll), danach wird
+es automatisch gelöscht. Es enthält keine IP-Adressen von Besuchern: Auch der vorgeschaltete Webserver entfernt IP und
+Header aus seinen Meldungen. Gespeichert werden IP-Adressen nur bei Anmeldeversuchen am Server selbst (SSH, nicht am
+Shop), damit Angreifer automatisch gesperrt werden können.
+
+## Protokoll der Admin-Aktionen
+
+Was im Admin-Bereich passiert, wird dauerhaft protokolliert (`src/lib/audit.ts`): Anmeldungen, Änderungen an Zugängen,
+Konfiguration und Einstellungen, Stornos, Label-Uploads, CSV-Exporte. Gespeichert werden Zeit, Admin-Benutzername,
+Aktion und eine kurze Beschreibung (z. B. Bestell-ID oder der *Name* eines geänderten Konfigurationswerts, nie der Wert),
+keine IP-Adressen und keine Kundendaten. Einträge werden nach 180 Tagen gelöscht.
+
 ## Anonyme Zugriffszahlen
 
 Damit wir sehen, ob der Shop überhaupt besucht wird, zählt er Seitenaufrufe (`src/lib/traffic.ts`,

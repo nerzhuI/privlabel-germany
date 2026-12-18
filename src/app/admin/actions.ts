@@ -5,7 +5,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ADMIN_COOKIE, createSessionToken } from "@/lib/adminAuth";
-import { ensureDefaultAdmin, requireAdmin, requireAdminRole } from "@/lib/adminSession";
+import { currentAdmin, ensureDefaultAdmin, requireAdmin, requireAdminRole } from "@/lib/adminSession";
 import { db, logEvent } from "@/lib/db";
 import {
   applyDhlImportResult,
@@ -18,6 +18,7 @@ import {
 } from "@/lib/batches";
 import { attachManualLabel, fulfill, markPaidAndFulfill, normalizeShipmentNo } from "@/lib/fulfillment";
 import { recordProbe } from "@/lib/traffic";
+import { audit, auditFailedLogin, auditThrottled } from "@/lib/audit";
 import { dummyVerify, hashPassword, normalizeUsername, passwordProblem, verifyPassword } from "@/lib/password";
 import { clientIp, hit, reset } from "@/lib/rateLimit";
 import { ADMIN_EVENT_KEYS, type AdminEvent, mailCustomerSupportReply, sendTestMail } from "@/lib/notify";
@@ -50,6 +51,7 @@ export async function login(_prev: FormState, formData: FormData): Promise<FormS
   if (!byIp.ok || !byUser.ok) {
     const min = Math.ceil(Math.max(byIp.ok ? 0 : byIp.retryAfterSec, byUser.ok ? 0 : byUser.retryAfterSec) / 60);
     recordProbe("login-lock", `Benutzer ${JSON.stringify(username)}${byIp.ok ? "" : " (zu viele Versuche von einer Adresse)"}`);
+    auditThrottled(`lock:${username}`, "LOGIN_LOCKED", username || null, byIp.ok ? "zu viele Fehlversuche für diesen Benutzernamen" : "zu viele Versuche von einer Adresse");
     return { error: `Zu viele Versuche. Bitte in ${min} Minuten erneut versuchen.` };
   }
 
@@ -59,16 +61,20 @@ export async function login(_prev: FormState, formData: FormData): Promise<FormS
   const ok = user ? await verifyPassword(password, user.passwordHash) : await dummyVerify(password);
   if (!user || !ok) {
     recordProbe("admin-login", `Benutzer ${JSON.stringify(username)}${user ? "" : " (existiert nicht)"}`);
+    auditFailedLogin(username, user ? "falsches Passwort" : "Benutzer existiert nicht");
     return { error: "Benutzername oder Passwort falsch" };
   }
 
   reset(`login-user:${username}`);
   await db.adminUser.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
   await setSessionCookie(user.id, user.sessionVersion);
+  await audit(user.username, "LOGIN_OK");
   redirect(user.mustChangePassword ? "/admin/passwort" : "/admin");
 }
 
 export async function logout() {
+  const me = await currentAdmin();
+  if (me) await audit(me.username, "LOGOUT");
   (await cookies()).delete(ADMIN_COOKIE);
   redirect("/admin/login");
 }
@@ -93,6 +99,7 @@ export async function changeOwnPassword(_prev: FormState, formData: FormData): P
   });
   // Diese Sitzung mit der neuen Version weiterführen, alle anderen sind damit abgemeldet
   await setSessionCookie(updated.id, updated.sessionVersion);
+  await audit(user.username, "PASSWORD_CHANGED", "alle anderen Sitzungen abgemeldet");
   redirect("/admin");
 }
 
@@ -110,7 +117,7 @@ function eventsFrom(formData: FormData): string {
 
 /** Verteiler-Eintrag anlegen (ohne id) oder ändern (mit id). */
 export async function saveRecipient(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireAdmin();
+  const me = await requireAdmin();
   const id = String(formData.get("id") ?? "");
   const parsed = recipientEmail.safeParse(String(formData.get("email") ?? "").trim().toLowerCase());
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Ungültige E-Mail" };
@@ -122,17 +129,20 @@ export async function saveRecipient(_prev: FormState, formData: FormData): Promi
   if (clash && clash.id !== id) return { error: "Diese Adresse steht schon im Verteiler" };
   if (id) {
     await db.notificationRecipient.update({ where: { id }, data: { email, events, active } });
+    await audit(me.username, "RECIPIENTS_CHANGED", `${email}: ${active ? "aktiv" : "pausiert"}, ${events || "keine Ereignisse"}`);
   } else {
     if ((await db.notificationRecipient.count()) >= 50) return { error: "Höchstens 50 Einträge" };
     await db.notificationRecipient.create({ data: { email, events, active: true } });
+    await audit(me.username, "RECIPIENTS_CHANGED", `${email} hinzugefügt: ${events || "keine Ereignisse"}`);
   }
   revalidatePath("/admin/benachrichtigungen");
   return { ok: id ? "Gespeichert" : `${email} hinzugefügt` };
 }
 
 export async function deleteRecipient(formData: FormData) {
-  await requireAdmin();
-  await db.notificationRecipient.delete({ where: { id: String(formData.get("id") ?? "") } }).catch(() => {});
+  const me = await requireAdmin();
+  const gone = await db.notificationRecipient.delete({ where: { id: String(formData.get("id") ?? "") } }).catch(() => null);
+  if (gone) await audit(me.username, "RECIPIENTS_CHANGED", `${gone.email} entfernt`);
   revalidatePath("/admin/benachrichtigungen");
 }
 
@@ -159,7 +169,7 @@ export async function createAdminUser(_prev: FormState, formData: FormData): Pro
 
   const isAdmin = formData.get("isAdmin") === "on";
   await db.adminUser.create({ data: { username, passwordHash: await hashPassword(password), mustChangePassword: true, isAdmin } });
-  console.info(`[admin] ${me.username} hat Benutzer ${username} angelegt${isAdmin ? " (Admin)" : ""}`);
+  await audit(me.username, "USER_CREATED", `${username}${isAdmin ? " (Admin-Rolle)" : ""}`);
   revalidatePath("/admin/benutzer");
   return { ok: `Benutzer „${username}“ angelegt. Das Startpasswort muss beim ersten Login geändert werden.` };
 }
@@ -179,7 +189,7 @@ export async function resetAdminPassword(_prev: FormState, formData: FormData): 
     where: { id },
     data: { passwordHash: await hashPassword(password), mustChangePassword: true, sessionVersion: { increment: 1 } },
   });
-  console.info(`[admin] ${me.username} hat das Passwort von ${target.username} zurückgesetzt`);
+  await audit(me.username, "USER_PASSWORD_RESET", target.username);
   revalidatePath("/admin/benutzer");
   return { ok: `Neues Startpasswort für „${target.username}“ gesetzt. Es muss beim nächsten Login geändert werden.` };
 }
@@ -193,7 +203,7 @@ export async function deleteAdminUser(formData: FormData) {
   const victim = await db.adminUser.findUnique({ where: { id } });
   if (!victim || (victim.isAdmin && (await db.adminUser.count({ where: { isAdmin: true } })) <= 1)) return;
   const target = await db.adminUser.delete({ where: { id } }).catch(() => null);
-  if (target) console.info(`[admin] ${me.username} hat Benutzer ${target.username} gelöscht`);
+  if (target) await audit(me.username, "USER_DELETED", target.username);
   revalidatePath("/admin/benutzer");
 }
 
@@ -208,17 +218,18 @@ export async function setUserRole(formData: FormData) {
   if (!isAdmin && (await db.adminUser.count({ where: { isAdmin: true } })) <= 1) return;
   // Die Rolle wird bei jeder Seite und Aktion aus der Datenbank gelesen: wirkt sofort, ohne Abmelden
   await db.adminUser.update({ where: { id }, data: { isAdmin } });
-  console.info(`[admin] ${me.username} hat ${target.username} die Admin-Rolle ${isAdmin ? "gegeben" : "entzogen"}`);
+  await audit(me.username, "USER_ROLE", `${target.username}: Admin-Rolle ${isAdmin ? "gegeben" : "entzogen"}`);
   revalidatePath("/admin/benutzer");
 }
 
 /** Sendung für eine fehlgeschlagene Bestellung erneut erstellen. */
 export async function retryFulfillment(formData: FormData) {
-  await requireAdmin();
+  const me = await requireAdmin();
   const id = String(formData.get("id"));
   const updated = await db.order.updateMany({ where: { id, status: "FAILED" }, data: { status: "PAID" } });
   if (updated.count > 0) {
     await logEvent(id, "ADMIN_RETRY");
+    await audit(me.username, "ORDER_RETRY", id);
     await fulfill(id);
   }
   revalidatePath(`/admin/orders/${id}`);
@@ -234,7 +245,7 @@ export async function markPaidForTest(formData: FormData) {
   const order = await db.order.findUnique({ where: { id }, select: { status: true } });
   if (order?.status === "PENDING_PAYMENT") {
     await logEvent(id, "ADMIN_MARKED_PAID", { by: me.username });
-    console.info(`[admin] ${me.username} hat Bestellung ${id} zu Testzwecken als bezahlt markiert`);
+    await audit(me.username, "ORDER_MARKED_PAID", id);
     await markPaidAndFulfill(id, `TEST-${me.username}`);
   }
   revalidatePath(`/admin/orders/${id}`);
@@ -242,7 +253,7 @@ export async function markPaidForTest(formData: FormData) {
 
 /** Bestellung stornieren, bei vorhandener Sendung auch bei DHL. */
 export async function cancelOrder(formData: FormData) {
-  await requireAdmin();
+  const me = await requireAdmin();
   const id = String(formData.get("id"));
   const order = await db.order.findUniqueOrThrow({ where: { id } });
 
@@ -262,6 +273,7 @@ export async function cancelOrder(formData: FormData) {
 
   await db.order.update({ where: { id }, data: { status: "CANCELLED", errorMessage: null } });
   await logEvent(id, "ADMIN_CANCELLED", { shipmentNo: order.shipmentNo });
+  await audit(me.username, "ORDER_CANCELLED", id);
   revalidatePath(`/admin/orders/${id}`);
 }
 
@@ -269,7 +281,7 @@ export type LabelFormState = { error?: string; ok?: boolean };
 
 /** Von Hand gekauftes Label (PDF/Bild) + Sendungsnummer hochladen und für den Kunden freigeben. */
 export async function uploadLabel(_prev: LabelFormState, formData: FormData): Promise<LabelFormState> {
-  await requireAdmin();
+  const me = await requireAdmin();
   const id = String(formData.get("id"));
   const rawNo = String(formData.get("shipmentNo") ?? "").trim();
   const shipmentNo = rawNo ? normalizeShipmentNo(rawNo) : null;
@@ -285,6 +297,7 @@ export async function uploadLabel(_prev: LabelFormState, formData: FormData): Pr
     return { error: err instanceof Error ? err.message : String(err) };
   }
 
+  await audit(me.username, "LABEL_UPLOADED", `${id}${file ? " · Datei" : ""}${shipmentNo ? " · Sendungsnummer" : ""}`);
   const order = await db.order.findUnique({ where: { id }, select: { publicToken: true } });
   revalidatePath(`/admin/orders/${id}`);
   revalidatePath("/admin");
@@ -321,7 +334,7 @@ export type BatchCommitState = { error?: string; done?: number; errors?: string[
 
 /** Zuordnung Seite → Bestellung bestätigen und alle Labels auf einmal freigeben. */
 export async function commitBatchAction(_prev: BatchCommitState, formData: FormData): Promise<BatchCommitState> {
-  await requireAdmin();
+  const me = await requireAdmin();
   const id = String(formData.get("id"));
   const assignments: { orderId: string; page: number; shipmentNo: string | null }[] = [];
   const problems: string[] = [];
@@ -346,6 +359,7 @@ export async function commitBatchAction(_prev: BatchCommitState, formData: FormD
   } catch (err) {
     return { error: err instanceof Error ? err.message : String(err) };
   }
+  await audit(me.username, "BATCH", `Sammelauftrag ${id}: ${result.done} Labels freigegeben`);
   revalidatePath(`/admin/batches/${id}`);
   revalidatePath("/admin/batches");
   revalidatePath("/admin");

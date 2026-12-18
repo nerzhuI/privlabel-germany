@@ -92,6 +92,10 @@ Nach dem ersten Deployment deshalb **sofort selbst anmelden**, sonst könnte das
   Webhooks mit falscher Signatur.
 - **Links** in der Admin-Leiste (BTCPay-Store, PayPal-App, Hosting …): `ADMIN_QUICK_LINKS` in der `.env` oder unter
   Konfiguration, Format `Name | https://…; Name2 | https://…`.
+- **Protokoll** (`/admin/protokoll`, Admin-Rolle): wer hat wann was gemacht (Tabelle `AuditLog`, `src/lib/audit.ts`),
+  ohne IP, 180 Tage. Sicherheitsrelevantes (Login-Sperre, Benutzer/Rollen, Konfiguration, Einstellungen, Verteiler,
+  CSV-Export, Test-Bezahlung, gefälschte Webhooks, Scanner-Wellen ab 300/Stunde) geht zusätzlich als E-Mail an alle mit
+  dem Ereignis „Sicherheit“; jede erfolgreiche Anmeldung an alle mit „Anmeldung im Admin“.
 - **Passwort ändern** (`/admin/passwort`, Klick auf den eigenen Namen): meldet alle anderen Sitzungen ab.
 - Sitzung: signiertes httpOnly-Cookie (12 h, `ADMIN_SESSION_SECRET`, mind. 32 Zeichen) mit Benutzer-ID und
   Sitzungsversion. Jede Admin-Seite, -Aktion und -API prüft sie gegen die Datenbank, nicht nur die Middleware.

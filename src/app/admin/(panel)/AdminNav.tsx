@@ -12,6 +12,7 @@ import {
   LogOut,
   ScrollText,
   Settings,
+  ShieldCheck,
   SlidersHorizontal,
   UserRound,
   Users,
@@ -107,6 +108,7 @@ export function AdminNav({ isAdmin, username, openTickets }: { isAdmin: boolean;
     ...(isAdmin ? [{ href: "/admin/konfiguration", label: "Konfiguration", icon: Settings, hint: ".env-Werte: PayPal, BTCPay, E-Mail" }] : []),
     { href: "/admin/benachrichtigungen", label: "Benachrichtigungen", icon: Bell, hint: "E-Mails an das Team" },
     ...(isAdmin ? [{ href: "/admin/benutzer", label: "Benutzer", icon: Users, hint: "Zugänge und Rollen" }] : []),
+    ...(isAdmin ? [{ href: "/admin/protokoll", label: "Protokoll", icon: ShieldCheck, hint: "Wer hat wann was gemacht" }] : []),
     { href: "/admin/logs", label: "Logs", icon: ScrollText, hint: "Server-Log live" },
     { href: "/api/admin/export", label: "CSV-Export", icon: FileSpreadsheet, hint: "Alle Bestellungen herunterladen", download: true },
   ];
