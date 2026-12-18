@@ -48,10 +48,6 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
     a: "Ja, jederzeit selbst: Auf deiner Bestellseite ganz unten unter „Bestellung und Daten löschen“. Wir entfernen dann alles zu dieser Bestellung, auch Label und Support-Verlauf. Ist dein Label noch nicht fertig, musst du das zusätzlich mit „delete“ bestätigen, denn danach können wir eine Zahlung keiner Bestellung mehr zuordnen.",
   },
   {
-    q: "Was darf ich nicht verschicken?",
-    a: "Alles, was DHL und die Deutsche Post ausschließen, zum Beispiel Gefahrgut, Waffen, Betäubungsmittel und andere verbotene Gegenstände. Bei Verstößen sperren wir die Bestellung und arbeiten mit den Behörden zusammen.",
-  },
-  {
     q: "Ich habe meinen Bestell-Link verloren.",
     a: (
       <>
