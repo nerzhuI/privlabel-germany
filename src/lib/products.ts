@@ -34,6 +34,8 @@ export type Product = {
   /** Pakete: DHL-Produktcode der Parcel DE Shipping API (nur Geschäftskunden, ohne Päckchen) */
   dhlProduct?: "V01PAK" | "V62KP";
   maxWeightKg?: number;
+  /** Pakete: Bezeichnung in der DHL Online Frankierung (Produktauswahl), z. B. "2 kg - Päckchen S" */
+  dhlShopName?: string;
   /**
    * Pakete: Produktschlüssel für den CSV-Import der DHL Online Frankierung (z. B. "PAK02").
    * Pflicht für jedes Paket: Ohne Schlüssel wählt DHL beim Import selbst ein Produkt (im Test: 5 kg).
@@ -52,6 +54,7 @@ const CATALOG: Omit<Product, "priceCents">[] = [
   // ---------- Pakete & Päckchen (DHL Online Frankierung, Privatkunden) ----------
   {
     code: "PKS-2",
+    dhlShopName: "2 kg - Päckchen S",
     kind: "PARCEL",
     packstation: true,
     name: "Päckchen S bis 2 kg",
@@ -66,6 +69,7 @@ const CATALOG: Omit<Product, "priceCents">[] = [
   },
   {
     code: "PKM-2",
+    dhlShopName: "2 kg - Päckchen M",
     kind: "PARCEL",
     packstation: true,
     name: "Päckchen M bis 2 kg",
@@ -80,6 +84,7 @@ const CATALOG: Omit<Product, "priceCents">[] = [
   },
   {
     code: "PAK-2",
+    dhlShopName: "2 kg - Paket",
     kind: "PARCEL",
     packstation: true,
     name: "Paket bis 2 kg",
@@ -95,6 +100,7 @@ const CATALOG: Omit<Product, "priceCents">[] = [
   },
   {
     code: "PAK-5",
+    dhlShopName: "5 kg - Paket",
     kind: "PARCEL",
     packstation: true,
     name: "Paket bis 5 kg",
@@ -110,6 +116,7 @@ const CATALOG: Omit<Product, "priceCents">[] = [
   },
   {
     code: "PAK-10",
+    dhlShopName: "10 kg - Paket",
     kind: "PARCEL",
     packstation: true,
     name: "Paket bis 10 kg",
@@ -125,6 +132,7 @@ const CATALOG: Omit<Product, "priceCents">[] = [
   },
   {
     code: "PAK-20",
+    dhlShopName: "20 kg - Paket",
     kind: "PARCEL",
     packstation: true,
     name: "Paket bis 20 kg",
@@ -140,6 +148,7 @@ const CATALOG: Omit<Product, "priceCents">[] = [
   },
   {
     code: "PAK-31",
+    dhlShopName: "31,5 kg - Paket",
     kind: "PARCEL",
     packstation: true,
     name: "Paket bis 31,5 kg",
@@ -238,4 +247,18 @@ export function formatPrice(cents: number): string {
 export function trackingUrl(shipmentNo: string): string {
   // dhl.de verfolgt auch Briefe der Deutschen Post
   return `https://www.dhl.de/de/privatkunden/pakete-empfangen/verfolgen.html?piececode=${encodeURIComponent(shipmentNo)}`;
+}
+
+/**
+ * Wo das Label von Hand gekauft wird. DHL und Post haben keine Links auf einzelne Produkte,
+ * deshalb: Link zur Produktauswahl + Bezeichnung und Einkaufspreis, die man dort anklickt.
+ */
+export function buyInfo(p: Product): { url: string; shop: string; pick: string } {
+  return p.kind === "PARCEL"
+    ? {
+        url: "https://www.dhl.de/de/privatkunden/pakete-versenden/online-frankieren.html?type=ShipmentEditorProductSelection",
+        shop: "DHL Online Frankierung",
+        pick: p.dhlShopName ?? p.name,
+      }
+    : { url: "https://shop.deutschepost.de/internetmarke", shop: "Deutsche Post Internetmarke", pick: p.name };
 }

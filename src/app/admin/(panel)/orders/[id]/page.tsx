@@ -8,9 +8,11 @@ import {
   ExternalLink,
   FileUp,
   FlaskConical,
+  BadgeCheck,
   Mail,
   Package,
   RotateCcw,
+  ShoppingCart,
   Send,
   StickyNote,
   Truck,
@@ -19,13 +21,13 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { addNote, cancelOrder, clearRejectionAction, retryFulfillment } from "@/app/admin/actions";
+import { addNote, cancelOrder, clearRejectionAction, markPaidForTest, retryFulfillment } from "@/app/admin/actions";
 import { DHL_REJECTED } from "@/lib/batches";
 import { CopyField } from "@/components/CopyField";
 import { SubmitButton } from "@/components/SubmitButton";
 import { delay } from "@/components/ui";
 import { db } from "@/lib/db";
-import { formatPrice, getProduct, trackingUrl } from "@/lib/products";
+import { buyInfo, formatPrice, getProduct, trackingUrl } from "@/lib/products";
 import { LabelForm } from "./LabelForm";
 import type { Recipient, Sender } from "@/lib/shipping/types";
 import { StatusBadge } from "@/lib/status";
@@ -48,10 +50,11 @@ const EVENTS: Record<string, { label: string; icon: LucideIcon; tone?: "ok" | "b
   DHL_IMPORT_REJECTED: { label: "Beim DHL-CSV-Import abgelehnt", icon: TriangleAlert, tone: "bad" },
   DHL_REJECTION_CLEARED: { label: "Wieder für Sammelauftrag freigegeben", icon: RotateCcw },
   ADMIN_NOTE: { label: "Notiz", icon: StickyNote },
+  ADMIN_MARKED_PAID: { label: "Admin: zu Testzwecken als bezahlt markiert", icon: FlaskConical },
 };
 
 export default async function AdminOrderDetail({ params }: { params: Promise<{ id: string }> }) {
-  await requireAdmin();
+  const me = await requireAdmin();
   const { id } = await params;
   const order = await db.order.findUnique({
     where: { id },
@@ -62,6 +65,7 @@ export default async function AdminOrderDetail({ params }: { params: Promise<{ i
   const r = JSON.parse(order.recipientJson) as Recipient;
   const sender = order.senderJson ? (JSON.parse(order.senderJson) as Sender) : null;
   const product = getProduct(order.productCode);
+  const buy = product ? buyInfo(product) : null;
   const canAttachLabel = ["PAID", "FULFILLED", "FAILED"].includes(order.status);
   const orderUrl = `${process.env.APP_URL ?? ""}/order/${order.publicToken}`;
   const mailto =
@@ -106,6 +110,23 @@ export default async function AdminOrderDetail({ params }: { params: Promise<{ i
           )}
         </div>
         <div className="flex flex-wrap gap-2">
+          {me.isAdmin && order.status === "PENDING_PAYMENT" && (
+            <form action={markPaidForTest}>
+              <input type="hidden" name="id" value={order.id} />
+              <SubmitButton
+                className="btn border border-dashed border-mint/25 text-mint/75 hover:border-mint/50 hover:text-mint"
+                pendingText="…"
+                confirm={
+                  "Bestellung OHNE echte Zahlung als bezahlt markieren (nur für Tests)?\n\n" +
+                  "Danach läuft alles wie bei einer echten Zahlung: E-Mail an den Kunden (falls angegeben), Benachrichtigung ans Team, " +
+                  "Bestellung erscheint als offen zum Label-Kauf. Wird im Protokoll mit deinem Namen vermerkt."
+                }
+              >
+                <BadgeCheck className="h-4 w-4" />
+                Als bezahlt markieren (Test)
+              </SubmitButton>
+            </form>
+          )}
           {order.status === "PAID" && order.errorMessage === DHL_REJECTED && (
             <form action={clearRejectionAction}>
               <input type="hidden" name="id" value={order.id} />
@@ -165,6 +186,18 @@ export default async function AdminOrderDetail({ params }: { params: Promise<{ i
               {product?.kind === "LETTER" ? "Brief" : "Paket"} <b className="text-mint/85">{product?.name}</b> ({product?.weightLabel}) z. B. über
               die Online-Frankierung von DHL bzw. der Deutschen Post kaufen. Empfängerdaten zum Kopieren:
             </p>
+            {buy && product && (
+              <div className="flex flex-wrap items-center gap-3 rounded-xl border border-mint/10 bg-ink-900/50 p-3">
+                <a href={buy.url} target="_blank" rel="noreferrer noopener" className="btn-primary group px-3 py-2 text-sm">
+                  <ShoppingCart className="h-4 w-4" />
+                  Bei {buy.shop} kaufen
+                  <ExternalLink className="h-3.5 w-3.5 opacity-70" />
+                </a>
+                <span className="text-sm text-mint/60">
+                  Dort wählen: <b className="text-mint/90">{buy.pick}</b> · {formatPrice(product.costCents)}
+                </span>
+              </div>
+            )}
             <div className="grid gap-2 sm:grid-cols-2">
               <CopyRow k="Name" v={r.name} />
               {r.packstation ? (

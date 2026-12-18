@@ -1,7 +1,7 @@
 import type { Order, SupportTicket } from "@prisma/client";
 import { db, logEvent } from "./db";
 import { type Mail, sendInBackground, sendMail } from "./mail";
-import { formatPrice, getProduct, trackingUrl } from "./products";
+import { buyInfo, formatPrice, getProduct, trackingUrl } from "./products";
 
 // Alle E-Mails des Shops an einer Stelle:
 //  - an Kunden (nur wenn sie eine E-Mail angegeben haben): Zahlung eingegangen, Label fertig, Support-Antwort
@@ -167,7 +167,19 @@ const orderSummary = (o: Pick<Order, "productCode" | "priceCents" | "paymentProv
   `${getProduct(o.productCode)?.name ?? o.productCode} · ${formatPrice(o.priceCents)} · ${o.paymentProvider}`;
 
 export function notifyOrderPaid(order: Order) {
-  notifyAdmins("ORDER_PAID", "Neue bezahlte Bestellung", ["Eine Bestellung ist bezahlt und wartet auf ihr Label:", orderSummary(order), adminOrderLink(order.id)], order.id);
+  const product = getProduct(order.productCode);
+  const buy = product ? buyInfo(product) : null;
+  notifyAdmins(
+    "ORDER_PAID",
+    "Neue bezahlte Bestellung",
+    [
+      "Eine Bestellung ist bezahlt und wartet auf ihr Label:",
+      orderSummary(order),
+      adminOrderLink(order.id),
+      ...(buy ? [`Kaufen bei ${buy.shop} (dort "${buy.pick}" wählen):`, buy.url] : []),
+    ],
+    order.id,
+  );
 }
 
 export function notifyOrderCreated(order: Order) {

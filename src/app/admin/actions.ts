@@ -16,7 +16,7 @@ import {
   removeFromBatch,
   saveBatchPdf,
 } from "@/lib/batches";
-import { attachManualLabel, fulfill, normalizeShipmentNo } from "@/lib/fulfillment";
+import { attachManualLabel, fulfill, markPaidAndFulfill, normalizeShipmentNo } from "@/lib/fulfillment";
 import { recordProbe } from "@/lib/traffic";
 import { dummyVerify, hashPassword, normalizeUsername, passwordProblem, verifyPassword } from "@/lib/password";
 import { clientIp, hit, reset } from "@/lib/rateLimit";
@@ -220,6 +220,22 @@ export async function retryFulfillment(formData: FormData) {
   if (updated.count > 0) {
     await logEvent(id, "ADMIN_RETRY");
     await fulfill(id);
+  }
+  revalidatePath(`/admin/orders/${id}`);
+}
+
+/**
+ * Nur für Tests (Admin-Rolle): unbezahlte Bestellung ohne echte Zahlung auf "bezahlt" setzen.
+ * Danach derselbe Ablauf wie bei einer echten Zahlung; im Protokoll steht, wer es war.
+ */
+export async function markPaidForTest(formData: FormData) {
+  const me = await requireAdminRole();
+  const id = String(formData.get("id"));
+  const order = await db.order.findUnique({ where: { id }, select: { status: true } });
+  if (order?.status === "PENDING_PAYMENT") {
+    await logEvent(id, "ADMIN_MARKED_PAID", { by: me.username });
+    console.info(`[admin] ${me.username} hat Bestellung ${id} zu Testzwecken als bezahlt markiert`);
+    await markPaidAndFulfill(id, `TEST-${me.username}`);
   }
   revalidatePath(`/admin/orders/${id}`);
 }
