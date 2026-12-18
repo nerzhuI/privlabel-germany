@@ -2,6 +2,9 @@
 # Lokal wird SQLite benutzt; beim Bauen wird das Schema auf PostgreSQL umgestellt.
 
 FROM node:22-bookworm AS base
+# Uhrzeiten im Admin, in Mails und im Log in deutscher Zeit (inkl. Sommerzeit), nicht in UTC.
+# Gespeichert wird weiterhin in UTC; das betrifft nur die Anzeige.
+ENV TZ=Europe/Berlin
 RUN apt-get update \
     && apt-get install -y --no-install-recommends openssl ca-certificates \
     && rm -rf /var/lib/apt/lists/*
