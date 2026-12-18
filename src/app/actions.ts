@@ -10,7 +10,8 @@ import { notifyOrderCreated, notifyOrderDeleted } from "@/lib/notify";
 import { markPaidAndFulfill } from "@/lib/fulfillment";
 import { getPaymentProvider, testPaymentEnabled } from "@/lib/payments";
 import { clientIp, hit } from "@/lib/rateLimit";
-import { getProduct } from "@/lib/products";
+import { formatPrice, getProduct } from "@/lib/products";
+import { createVoucher, isVoucherPurchase, normalizeCode, redeemVoucher, restoreVoucher } from "@/lib/vouchers";
 import { getShopSettings } from "@/lib/settings";
 import type { Recipient, Sender } from "@/lib/shipping/types";
 
@@ -129,6 +130,12 @@ export async function createOrder(_prev: OrderFormState, formData: FormData): Pr
     return { errors: { toPackstation: `${product.name} kann nicht an eine Packstation gehen` }, values };
   }
 
+  // Guthaben-Code: vorab prüfen (Format), abgebucht wird erst nach allen anderen Prüfungen
+  const voucherCode = payment.id === "voucher" ? get("voucherCode") ?? "" : null;
+  if (voucherCode !== null && !normalizeCode(voucherCode)) {
+    return { errors: { voucherCode: "Bitte einen gültigen Guthaben-Code eingeben (PL-XXXXX-XXXXX-XXXXX-XXXXX)" }, values };
+  }
+
   const recipient: Recipient = {
     name: v.name,
     street: v.street ?? "",
@@ -137,6 +144,8 @@ export async function createOrder(_prev: OrderFormState, formData: FormData): Pr
     city: v.city,
     packstation: v.toPackstation ? { lockerId: v.lockerId!, postNumber: v.postNumber! } : undefined,
   };
+
+  if (voucherCode !== null) return payWithVoucher(voucherCode, product, recipient, senderResult.sender, v.email, values);
 
   const order = await db.order.create({
     data: {
@@ -168,6 +177,59 @@ export async function createOrder(_prev: OrderFormState, formData: FormData): Pr
   redirect(start.redirectUrl);
 }
 
+/**
+ * Bezahlen mit Guthaben-Code. Gespeichert wird an der Bestellung nur "voucher" als Zahlart, NIE der Code:
+ * So lässt sich später nicht nachvollziehen, welcher (mit PayPal/Karte gekaufte) Code welche Bestellung bezahlt hat.
+ */
+async function payWithVoucher(
+  code: string,
+  product: NonNullable<ReturnType<typeof getProduct>>,
+  recipient: Recipient,
+  sender: Sender | null,
+  email: string | undefined,
+  values: Record<string, string>,
+): Promise<OrderFormState> {
+  // Codes durchprobieren verhindern (zusätzlich zu 100 Bit Zufall)
+  if (!hit(`voucher:${await clientIp()}`, 20, 15 * 60_000).ok) {
+    return { errors: { voucherCode: "Zu viele Versuche. Bitte in 15 Minuten noch einmal." }, values };
+  }
+  const r = await redeemVoucher(code, product.priceCents);
+  if (!r.ok) {
+    return {
+      errors: {
+        voucherCode:
+          r.balance === null
+            ? "Diesen Code gibt es nicht (oder er ist aufgebraucht)"
+            : `Das Guthaben reicht nicht: noch ${formatPrice(r.balance)}, gebraucht ${formatPrice(product.priceCents)}`,
+      },
+      values,
+    };
+  }
+
+  let order;
+  try {
+    order = await db.order.create({
+      data: {
+        publicToken: randomBytes(24).toString("base64url"),
+        email: email?.toLowerCase() ?? null,
+        productCode: product.code,
+        priceCents: product.priceCents,
+        recipientJson: JSON.stringify(recipient),
+        senderJson: sender ? JSON.stringify(sender) : null,
+        paymentProvider: "voucher",
+      },
+    });
+  } catch (err) {
+    // Bestellung konnte nicht angelegt werden: Betrag zurück auf den Code
+    await restoreVoucher(code, product.priceCents);
+    throw err;
+  }
+  await logEvent(order.id, "ORDER_CREATED", { product: product.code, priceCents: product.priceCents, ownSender: !!sender });
+  // Ab hier ist bezahlt; Fehler beim Label landen wie sonst als FAILED beim Admin
+  await markPaidAndFulfill(order.id, "Guthaben");
+  redirect(`/order/${order.publicToken}`);
+}
+
 /** Nur für die Testzahlart: bestätigt die Zahlung per Klick. */
 export async function confirmTestPayment(formData: FormData) {
   if (!testPaymentEnabled()) throw new Error("Testzahlart ist deaktiviert");
@@ -196,8 +258,16 @@ export async function deleteOrderByCustomer(_prev: DeleteOrderState, formData: F
   }
 
   // Verteiler informieren (ohne Kundendaten), z. B. damit kein Label mehr für eine gelöschte Bestellung gekauft wird
-  notifyOrderDeleted({ productCode: order.productCode, priceCents: order.priceCents, status: order.status, hadLabel: hasShipmentData(order) });
+  // Mit Guthaben bezahlt, aber noch kein Label: Betrag als neuen Code gutschreiben (ohne Bezug zum alten Code)
+  const credit =
+    order.paymentProvider === "voucher" && !hasShipmentData(order) && ["PAID", "FAILED"].includes(order.status)
+      ? await createVoucher(order.priceCents)
+      : null;
+  if (!isVoucherPurchase(order.productCode)) {
+    notifyOrderDeleted({ productCode: order.productCode, priceCents: order.priceCents, status: order.status, hadLabel: hasShipmentData(order) });
+  }
   await deleteOrderCompletely(order.id);
   revalidatePath("/admin");
-  redirect("/order/geloescht");
+  // Code nur hinter "#": wird nicht an den Server geschickt und landet in keinem Log
+  redirect(credit ? `/order/geloescht#gutschrift=${credit}` : "/order/geloescht");
 }

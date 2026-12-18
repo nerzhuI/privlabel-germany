@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Ticket,
   ArrowRight,
   Box,
   Check,
@@ -22,6 +23,7 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
+import Link from "next/link";
 import { startTransition, useActionState, useState } from "react";
 import { FieldError, delay } from "@/components/ui";
 import { createOrder, type OrderFormState } from "./actions";
@@ -92,6 +94,7 @@ export function OrderForm({ products, paymentMethods, initialProduct }: Props) {
 
   const [toPackstation, setToPackstation] = useState(val.toPackstation === "on");
   const [senderMode, setSenderMode] = useState<"company" | "own">(val.senderMode === "own" ? "own" : "company");
+  const [payMethod, setPayMethod] = useState(val.paymentMethod ?? paymentMethods[0]?.id);
   const [productCode, setProductCode] = useState(val.productCode ?? initialProduct ?? products[1]?.code);
   const selected = products.find((p) => p.code === productCode);
   const [kind, setKind] = useState<Kind>(selected?.kind ?? "PARCEL");
@@ -349,12 +352,34 @@ export function OrderForm({ products, paymentMethods, initialProduct }: Props) {
                       name="paymentMethod"
                       value={m.id}
                       defaultChecked={val.paymentMethod ? val.paymentMethod === m.id : i === 0}
+                      onChange={() => setPayMethod(m.id)}
                       className="peer sr-only"
                     />
                     <Indicator />
                   </label>
                 ))}
               </div>
+              {payMethod === "voucher" && (
+                <div className="animate-fade-up space-y-2 pt-2">
+                  <Field
+                    label="Guthaben-Code"
+                    name="voucherCode"
+                    icon={Ticket}
+                    placeholder="PL-XXXXX-XXXXX-XXXXX-XXXXX"
+                    defaultValue={val.voucherCode}
+                    error={e.voucherCode}
+                  />
+                  <p className="flex gap-2 text-xs text-mint/45">
+                    <Info className="mt-px h-3.5 w-3.5 shrink-0" />
+                    <span>
+                      Wir speichern nicht, mit welchem Code diese Bestellung bezahlt wurde.{" "}
+                      <Link href="/guthaben" className="text-jade hover:underline">
+                        Noch kein Guthaben?
+                      </Link>
+                    </span>
+                  </p>
+                </div>
+              )}
               {paymentMethods.length === 0 && <FieldError>Keine Zahlart aktiv.</FieldError>}
               <FieldError>{e.paymentMethod}</FieldError>
             </div>
@@ -435,6 +460,6 @@ function iconSize(i: number, count: number) {
 }
 
 function PaymentIcon({ id }: { id: string }) {
-  const Icon = id === "btcpay" ? Bitcoin : id === "paypal_card" || id === "stripe" ? CreditCard : id === "paypal" ? Wallet : FlaskConical;
+  const Icon = id === "btcpay" ? Bitcoin : id === "paypal_card" || id === "stripe" ? CreditCard : id === "paypal" ? Wallet : id === "voucher" ? Ticket : FlaskConical;
   return <Icon className="h-5 w-5 shrink-0 text-jade" />;
 }

@@ -13,6 +13,7 @@ import {
   ScrollText,
   Settings,
   ShieldCheck,
+  Ticket,
   SlidersHorizontal,
   UserRound,
   Users,
@@ -106,6 +107,7 @@ export function AdminNav({ isAdmin, username, openTickets }: { isAdmin: boolean;
   const manage: Item[] = [
     { href: "/admin/einstellungen", label: "Einstellungen", icon: SlidersHorizontal, hint: "Zahlarten, Produkte, Wartungsmodus" },
     ...(isAdmin ? [{ href: "/admin/konfiguration", label: "Konfiguration", icon: Settings, hint: ".env-Werte: PayPal, BTCPay, E-Mail" }] : []),
+    { href: "/admin/guthaben", label: "Guthaben", icon: Ticket, hint: "Offene Codes, Code von Hand erstellen" },
     { href: "/admin/benachrichtigungen", label: "Benachrichtigungen", icon: Bell, hint: "E-Mails an das Team" },
     ...(isAdmin ? [{ href: "/admin/benutzer", label: "Benutzer", icon: Users, hint: "Zugänge und Rollen" }] : []),
     ...(isAdmin ? [{ href: "/admin/protokoll", label: "Protokoll", icon: ShieldCheck, hint: "Wer hat wann was gemacht" }] : []),

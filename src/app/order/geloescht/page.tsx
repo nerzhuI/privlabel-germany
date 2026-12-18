@@ -1,6 +1,7 @@
 import { Trash2 } from "lucide-react";
 import Link from "next/link";
 import { Brand, delay } from "@/components/ui";
+import { CreditFromHash } from "./CreditFromHash";
 
 export const metadata = { title: "Bestellung gelöscht" };
 
@@ -21,6 +22,7 @@ export default function OrderDeleted() {
           Deine Bestellung und alle dazugehörigen Daten sind bei uns entfernt: Empfänger, E-Mail, Zahlungsreferenz, Sendungsnummer,
           Label und Support-Verlauf. Der Bestell-Link funktioniert nicht mehr.
         </p>
+        <CreditFromHash />
         <Link href="/" className="btn-secondary mt-8 animate-fade-up" style={delay(300)}>
           Zur Startseite
         </Link>

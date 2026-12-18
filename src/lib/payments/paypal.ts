@@ -94,7 +94,7 @@ function makeProvider(id: string, label: string, hint: string, landingPage: "LOG
             {
               reference_id: order.id,
               custom_id: order.id,
-              description: "Versandlabel",
+              description: order.productCode.startsWith("GUTHABEN-") ? "Guthaben" : "Versandlabel",
               amount: { currency_code: "EUR", value: (order.priceCents / 100).toFixed(2) },
             },
           ],

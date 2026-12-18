@@ -18,6 +18,7 @@ import {
 } from "@/lib/batches";
 import { attachManualLabel, fulfill, markPaidAndFulfill, normalizeShipmentNo } from "@/lib/fulfillment";
 import { recordProbe } from "@/lib/traffic";
+import { createVoucher, revokeVoucher } from "@/lib/vouchers";
 import { audit, auditFailedLogin, auditThrottled } from "@/lib/audit";
 import { dummyVerify, hashPassword, normalizeUsername, passwordProblem, verifyPassword } from "@/lib/password";
 import { clientIp, hit, reset } from "@/lib/rateLimit";
@@ -251,6 +252,22 @@ export async function markPaidForTest(formData: FormData) {
   revalidatePath(`/admin/orders/${id}`);
 }
 
+export type VoucherFormState = { error?: string; code?: string; amount?: string };
+
+/** Guthaben-Code von Hand erstellen (Kulanz, Erstattung). Nur Admin-Rolle; der Code wird nur einmal angezeigt. */
+export async function createVoucherAction(_prev: VoucherFormState, formData: FormData): Promise<VoucherFormState> {
+  const me = await requireAdminRole();
+  const euros = Number(String(formData.get("euros") ?? "").replace(",", "."));
+  const reason = String(formData.get("reason") ?? "").trim().slice(0, 100);
+  if (!Number.isFinite(euros) || euros < 1 || euros > 500) return { error: "Betrag zwischen 1 und 500 €" };
+  if (!reason) return { error: "Bitte einen Grund angeben (steht im Protokoll)" };
+  const cents = Math.round(euros * 100);
+  const code = await createVoucher(cents);
+  await audit(me.username, "VOUCHER_CREATED", `${(cents / 100).toFixed(2).replace(".", ",")} €: ${reason}`);
+  revalidatePath("/admin/guthaben");
+  return { code, amount: (cents / 100).toFixed(2).replace(".", ",") };
+}
+
 /** Bestellung stornieren, bei vorhandener Sendung auch bei DHL. */
 export async function cancelOrder(formData: FormData) {
   const me = await requireAdmin();
@@ -271,8 +288,12 @@ export async function cancelOrder(formData: FormData) {
     }
   }
 
-  await db.order.update({ where: { id }, data: { status: "CANCELLED", errorMessage: null } });
-  await logEvent(id, "ADMIN_CANCELLED", { shipmentNo: order.shipmentNo });
+  // Mit Guthaben bezahlt: Betrag als neuen Code gutschreiben (erscheint auf der Bestellseite des Kunden).
+  // Guthaben-Kauf storniert (z. B. Rückbuchung bei PayPal): ausgegebenen Code ungültig machen.
+  const creditCode = order.paymentProvider === "voucher" && !order.creditCode ? await createVoucher(order.priceCents) : order.creditCode;
+  if (order.voucherCode) await revokeVoucher(order.voucherCode);
+  await db.order.update({ where: { id }, data: { status: "CANCELLED", errorMessage: null, creditCode } });
+  await logEvent(id, "ADMIN_CANCELLED", { shipmentNo: order.shipmentNo, credit: creditCode ? "neuer Guthaben-Code" : undefined, revoked: order.voucherCode ? true : undefined });
   await audit(me.username, "ORDER_CANCELLED", id);
   revalidatePath(`/admin/orders/${id}`);
 }

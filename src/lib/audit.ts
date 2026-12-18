@@ -24,6 +24,7 @@ export const AUDIT_ACTIONS = {
   ORDER_RETRY: { label: "Sendung erneut erstellt" },
   LABEL_UPLOADED: { label: "Label/Sendungsnummer hochgeladen" },
   BATCH: { label: "Sammelauftrag" },
+  VOUCHER_CREATED: { label: "Guthaben-Code von Hand erstellt", alert: "SECURITY" },
   AUTO_DELETED: { label: "Automatisch gelöscht (Frist abgelaufen)" },
   SECURITY: { label: "Sicherheitshinweis", alert: "SECURITY" },
 } as const satisfies Record<string, { label: string; alert?: "SECURITY" | "ADMIN_LOGIN" }>;

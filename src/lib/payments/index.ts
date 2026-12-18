@@ -43,8 +43,19 @@ const testProvider: PaymentProvider = {
   },
 };
 
+// Guthaben-Code (src/lib/vouchers.ts): wird direkt in createOrder abgebucht, ohne externe Zahlseite
+export const voucherProvider: PaymentProvider = {
+  id: "voucher",
+  label: "Guthaben-Code",
+  hint: "Vorher gekauftes Guthaben einlösen, anonymer als direkt zahlen",
+  enabled: () => true,
+  async start() {
+    throw new Error("Guthaben wird in createOrder abgebucht");
+  },
+};
+
 // Reihenfolge = Reihenfolge im Bestellformular
-const providers: PaymentProvider[] = [paypalProvider, stripeProvider, paypalCardProvider, btcpayProvider, testProvider];
+const providers: PaymentProvider[] = [paypalProvider, stripeProvider, paypalCardProvider, btcpayProvider, voucherProvider, testProvider];
 
 /** Alle Zahlarten, die im Shop vorkommen können (für den Admin), mit Status. */
 export async function paymentProviderStatus() {

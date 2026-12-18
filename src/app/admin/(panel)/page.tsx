@@ -4,7 +4,7 @@ import type { Prisma } from "@prisma/client";
 import { delay } from "@/components/ui";
 import { DHL_REJECTED } from "@/lib/batches";
 import { db } from "@/lib/db";
-import { formatPrice, getProduct } from "@/lib/products";
+import { formatPrice, itemName } from "@/lib/products";
 import { ORDER_STATUS, StatusBadge } from "@/lib/status";
 import { requireAdmin } from "@/lib/adminSession";
 
@@ -135,7 +135,7 @@ export default async function AdminOrders({ searchParams }: { searchParams: Prom
                     </Link>
                   </td>
                   <td className="px-5 py-3.5 text-mint/70">{o.email ?? <span className="text-mint/25">–</span>}</td>
-                  <td className="px-5 py-3.5 text-mint/70">{getProduct(o.productCode)?.name ?? o.productCode}</td>
+                  <td className="px-5 py-3.5 text-mint/70">{itemName(o.productCode)}</td>
                   <td className="px-5 py-3.5 text-mint/70">{formatPrice(o.priceCents)}</td>
                   <td className="px-5 py-3.5 font-mono text-xs text-mint/60">{o.shipmentNo ?? <span className="text-mint/25">–</span>}</td>
                   <td className="px-5 py-3.5">

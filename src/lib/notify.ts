@@ -1,7 +1,7 @@
 import type { Order, SupportTicket } from "@prisma/client";
 import { db, logEvent } from "./db";
 import { type Mail, sendInBackground, sendMail } from "./mail";
-import { buyInfo, formatPrice, getProduct, trackingUrl } from "./products";
+import { buyInfo, formatPrice, getProduct, itemName, trackingUrl } from "./products";
 import { deletionDate } from "./retentionRules";
 
 // Alle E-Mails des Shops an einer Stelle:
@@ -168,7 +168,7 @@ export function notifyAdmins(event: AdminEvent, subject: string, lines: string[]
 
 const adminOrderLink = (id: string) => `${appUrl()}/admin/orders/${id}`;
 const orderSummary = (o: Pick<Order, "productCode" | "priceCents" | "paymentProvider">) =>
-  `${getProduct(o.productCode)?.name ?? o.productCode} · ${formatPrice(o.priceCents)} · ${o.paymentProvider}`;
+  `${itemName(o.productCode)} · ${formatPrice(o.priceCents)} · ${o.paymentProvider}`;
 
 export function notifyOrderPaid(order: Order) {
   const product = getProduct(order.productCode);

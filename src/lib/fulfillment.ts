@@ -4,6 +4,7 @@ import { db, logEvent } from "./db";
 import { mailCustomerLabelReady, mailCustomerPaid, notifyOrderPaid } from "./notify";
 import { getProduct } from "./products";
 import { getShippingProvider } from "./shipping";
+import { createVoucher, isVoucherPurchase, voucherPurchaseCents } from "./vouchers";
 import type { Recipient, Sender } from "./shipping/types";
 
 const STORAGE_DIR = path.join(process.cwd(), "storage", "labels");
@@ -18,6 +19,15 @@ export async function markPaidAndFulfill(orderId: string, paymentRef: string) {
   if (updated.count === 0) return;
   await logEvent(orderId, "PAYMENT_CONFIRMED", { paymentRef });
   const paid = await db.order.findUniqueOrThrow({ where: { id: orderId } });
+
+  // Guthaben-Kauf: statt eines Labels einen Code ausgeben. Keine Mails (beim Kauf wird keine E-Mail abgefragt).
+  if (isVoucherPurchase(paid.productCode)) {
+    const code = await createVoucher(voucherPurchaseCents(paid.productCode));
+    await db.order.update({ where: { id: orderId }, data: { status: "FULFILLED", voucherCode: code, fulfilledAt: new Date() } });
+    await logEvent(orderId, "VOUCHER_ISSUED");
+    return;
+  }
+
   mailCustomerPaid(paid);
   notifyOrderPaid(paid);
 

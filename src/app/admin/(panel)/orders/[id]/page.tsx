@@ -8,6 +8,7 @@ import {
   ExternalLink,
   FileUp,
   FlaskConical,
+  Ticket,
   BadgeCheck,
   Mail,
   Package,
@@ -27,7 +28,8 @@ import { CopyField } from "@/components/CopyField";
 import { SubmitButton } from "@/components/SubmitButton";
 import { delay } from "@/components/ui";
 import { db } from "@/lib/db";
-import { buyInfo, formatPrice, getProduct, trackingUrl } from "@/lib/products";
+import { buyInfo, formatPrice, getProduct, itemName, trackingUrl } from "@/lib/products";
+import { isVoucherPurchase } from "@/lib/vouchers";
 import { LabelForm } from "./LabelForm";
 import type { Recipient, Sender } from "@/lib/shipping/types";
 import { StatusBadge } from "@/lib/status";
@@ -50,6 +52,7 @@ const EVENTS: Record<string, { label: string; icon: LucideIcon; tone?: "ok" | "b
   DHL_IMPORT_REJECTED: { label: "Beim DHL-CSV-Import abgelehnt", icon: TriangleAlert, tone: "bad" },
   DHL_REJECTION_CLEARED: { label: "Wieder für Sammelauftrag freigegeben", icon: RotateCcw },
   ADMIN_NOTE: { label: "Notiz", icon: StickyNote },
+  VOUCHER_ISSUED: { label: "Guthaben-Code ausgegeben", icon: Ticket, tone: "ok" },
   ADMIN_MARKED_PAID: { label: "Admin: zu Testzwecken als bezahlt markiert", icon: FlaskConical },
 };
 
@@ -66,7 +69,8 @@ export default async function AdminOrderDetail({ params }: { params: Promise<{ i
   const sender = order.senderJson ? (JSON.parse(order.senderJson) as Sender) : null;
   const product = getProduct(order.productCode);
   const buy = product ? buyInfo(product) : null;
-  const canAttachLabel = ["PAID", "FULFILLED", "FAILED"].includes(order.status);
+  const isVoucher = isVoucherPurchase(order.productCode);
+  const canAttachLabel = !isVoucher && ["PAID", "FULFILLED", "FAILED"].includes(order.status);
   const orderUrl = `${process.env.APP_URL ?? ""}/order/${order.publicToken}`;
   const mailto =
     order.email && order.status === "FULFILLED"
@@ -95,7 +99,7 @@ export default async function AdminOrderDetail({ params }: { params: Promise<{ i
 
       <div className="flex animate-fade-up flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight text-mint">{product?.name ?? order.productCode}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-mint">{itemName(order.productCode)}</h1>
           <StatusBadge status={order.status} />
           {order.batchId && (
             <Link href={`/admin/batches/${order.batchId}`} className="chip hover:border-mint/30">
@@ -152,7 +156,11 @@ export default async function AdminOrderDetail({ params }: { params: Promise<{ i
                 className="btn-danger"
                 pendingText="Storniere …"
                 confirm={
-                  order.shipmentNo && order.shippingProvider === "manual"
+                  isVoucher
+                    ? "Guthaben-Kauf stornieren? Der ausgegebene Code wird sofort ungültig (auch ein Restguthaben). Die Rückzahlung an den Kunden passiert nicht automatisch."
+                    : order.paymentProvider === "voucher"
+                      ? "Bestellung stornieren? Der Kunde bekommt den Betrag als neuen Guthaben-Code auf seiner Bestellseite."
+                      : order.shipmentNo && order.shippingProvider === "manual"
                     ? `Bestellung stornieren? Das Label ${order.shipmentNo} musst du selbst bei DHL/Post erstatten lassen. Die Rückerstattung an den Kunden passiert nicht automatisch.`
                     : order.shipmentNo
                       ? `Sendung ${order.shipmentNo} bei DHL stornieren? Geht nur vor dem Tagesabschluss. Die Rückerstattung an den Kunden passiert nicht automatisch.`
@@ -259,6 +267,14 @@ export default async function AdminOrderDetail({ params }: { params: Promise<{ i
           <Row k="Zahlart" v={order.paymentProvider} />
           <Row k="Zahlungs-ID" v={<span className="break-all font-mono text-xs">{order.paymentRef ?? "–"}</span>} />
         </Card>
+        {isVoucher ? (
+          <Card title="Guthaben" icon={Ticket} ms={200}>
+            <Row k="Code" v={order.voucherCode ? "ausgegeben (nur der Kunde sieht ihn)" : "noch nicht ausgegeben"} />
+            <p className="text-xs text-mint/45">
+              Kein Empfänger, keine E-Mail. Welche Bestellungen später mit diesem Code bezahlt werden, wird nirgends gespeichert.
+            </p>
+          </Card>
+        ) : (
         <Card title="Sendung" icon={Truck} ms={200}>
           {order.shipmentNo ? <CopyField value={order.shipmentNo} /> : <Row k="Sendungsnummer" v="–" />}
           <Row k="Anbieter" v={order.shippingProvider ?? "–"} />
@@ -305,6 +321,7 @@ export default async function AdminOrderDetail({ params }: { params: Promise<{ i
             )}
           </div>
         </Card>
+        )}
       </div>
 
       <section className="card animate-fade-up p-6" style={delay(260)}>

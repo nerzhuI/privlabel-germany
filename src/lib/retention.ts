@@ -2,6 +2,7 @@ import { audit } from "./audit";
 import { db } from "./db";
 import { deleteOrderCompletely, deleteTicketCompletely } from "./deleteOrder";
 import { DAY, RETENTION } from "./retentionRules";
+import { purgeOldVouchers } from "./vouchers";
 
 export { RETENTION, deletionDate } from "./retentionRules";
 
@@ -47,12 +48,15 @@ export async function runRetention(now = Date.now()): Promise<{ orders: number; 
   });
   for (const t of tickets) await deleteTicketCompletely(t.id).catch((err) => console.error("[retention] Ticket:", err));
 
-  if (orders || tickets.length) {
+  const vouchers = await purgeOldVouchers(now);
+
+  if (orders || tickets.length || vouchers) {
     const parts = [
       byStatus.FULFILLED && `${byStatus.FULFILLED} mit Label`,
       byStatus.PENDING_PAYMENT && `${byStatus.PENDING_PAYMENT} unbezahlt`,
       byStatus.CANCELLED && `${byStatus.CANCELLED} storniert`,
       tickets.length && `${tickets.length} Support-Anfrage(n) ohne Bestellung`,
+      vouchers && `${vouchers} unbenutzte(r) Guthaben-Code(s) nach 3 Jahren`,
     ].filter(Boolean);
     await audit(null, "AUTO_DELETED", parts.join(", "));
   }

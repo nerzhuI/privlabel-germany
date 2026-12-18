@@ -69,6 +69,20 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
     ),
   },
   {
+    q: "Was bringt Guthaben?",
+    a: (
+      <>
+        Mehr Anonymität. Bei PayPal oder Karte weiß der Zahlungsanbieter, wer bezahlt hat. Kaufst du vorher{" "}
+        <Link href="/guthaben" className="text-jade hover:underline">
+          Guthaben
+        </Link>{" "}
+        und bezahlst damit, hängt deine Zahlung nur am Code, nie an einer Sendung: Wir speichern nicht, mit welchem Code eine
+        Bestellung bezahlt wurde. Feste Beträge und eine spätere Einlösung verhindern, dass man Zahlung und Sendung über
+        Betrag oder Uhrzeit zusammenbringt.
+      </>
+    ),
+  },
+  {
     q: "Kann ich meine Daten löschen?",
     a: "Ja, jederzeit selbst: Auf deiner Bestellseite ganz unten unter „Bestellung und Daten löschen“ (oder oben über „Alle Bestelldaten löschen“, sobald dein Label fertig ist). Wir entfernen dann alles zu dieser Bestellung, auch Label und Support-Verlauf. Ist dein Label noch nicht fertig, musst du das zusätzlich mit „delete“ bestätigen, denn danach können wir eine Zahlung keiner Bestellung mehr zuordnen.",
   },

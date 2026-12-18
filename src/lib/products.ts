@@ -262,3 +262,9 @@ export function buyInfo(p: Product): { url: string; shop: string; pick: string }
       }
     : { url: "https://shop.deutschepost.de/internetmarke", shop: "Deutsche Post Internetmarke", pick: p.name };
 }
+
+/** Anzeigename einer Bestellung: Produktname oder "Guthaben 25,00 €" bei einem Guthaben-Kauf (src/lib/vouchers.ts). */
+export function itemName(productCode: string): string {
+  if (productCode.startsWith("GUTHABEN-")) return `Guthaben ${formatPrice(Number(productCode.slice(9)))}`;
+  return getProduct(productCode)?.name ?? productCode;
+}

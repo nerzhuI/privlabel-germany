@@ -28,6 +28,10 @@ model Order {
   shippingProvider String?
   shipmentNo      String?  @unique
   labelPath       String?
+  // Nur bei Guthaben-Kauf (productCode GUTHABEN-…): der ausgegebene Code, bis diese Kauf-Bestellung gelöscht wird
+  voucherCode     String?
+  // Gutschrift, wenn eine mit Guthaben bezahlte Bestellung storniert wurde (neuer Code, ohne Bezug zum alten)
+  creditCode      String?
   // Wann das Label bereitgestellt (oder zuletzt ersetzt) wurde; ab hier läuft die Löschfrist (src/lib/retention.ts)
   fulfilledAt     DateTime?
   errorMessage    String?
@@ -163,4 +167,13 @@ model AuditLog {
   detail String?
 
   @@index([at])
+}
+
+// Guthaben-Codes (src/lib/vouchers.ts). Bewusst ohne Bezug zu Kauf oder Einlösung: kein Fremdschlüssel, keine Zahlung,
+// keine Uhrzeit, kein Verlauf. Gespeichert wird nur der Hash des Codes und der Restbetrag; bei 0 wird die Zeile gelöscht.
+model Voucher {
+  codeHash     String   @id
+  balanceCents Int
+  // Nur das Datum (für die Löschung unbenutzter Codes nach 3 Jahren), keine Uhrzeit
+  createdDay   DateTime
 }

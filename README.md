@@ -134,6 +134,16 @@ Rechnung wird erneut abgefragt und gegen Bestell-ID, Betrag und Währung geprüf
 An BTCPay gehen nur Bestell-ID und Betrag. `BTCPAY_SPEED_POLICY=MediumSpeed` wartet auf 1 Bestätigung.
 Rückerstattungen laufen noch manuell über BTCPay.
 
+## Guthaben-Codes
+
+`/guthaben` (Kauf, Restguthaben), `src/lib/vouchers.ts`, Zahlart `voucher` im Bestellformular. Ein Kauf ist eine
+Bestellung mit `productCode` `GUTHABEN-<Cent>` und `recipientJson` `{}`; nach der Zahlung erzeugt `markPaidAndFulfill`
+den Code (`Order.voucherCode`, Seite `/guthaben/kauf/<token>`). Tabelle `Voucher`: nur SHA-256 des Codes, Restbetrag,
+Datum. Einlösen bucht atomar ab und speichert den Code nicht an der Bestellung. Storno einer mit Guthaben bezahlten
+Bestellung (Admin) bzw. Löschen vor dem Label (Kunde) erzeugt einen neuen Code als Gutschrift (`Order.creditCode` bzw.
+`/order/geloescht#gutschrift=…`). Storno eines Guthaben-Kaufs macht den Code ungültig. Admin → Verwaltung → Guthaben:
+Summen und Code von Hand erstellen (Protokoll + Sicherheits-Mail). Unbenutzte Codes werden nach 3 Jahren gelöscht.
+
 ## Löschen durch den Kunden
 
 Auf der Bestellseite (`/order/<token>`) kann der Kunde seine Bestellung selbst löschen; der Link genügt als Nachweis.

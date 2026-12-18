@@ -1,4 +1,5 @@
 import {
+  Ticket,
   ArrowDown,
   Bitcoin,
   CreditCard,
@@ -21,7 +22,8 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { isVoucherPurchase } from "@/lib/vouchers";
 import { NewTicketForm, ReplyForm } from "@/app/support/TicketForms";
 import { hasShipmentData } from "@/lib/deleteOrder";
 import { DeleteOrder } from "./DeleteOrder";
@@ -58,6 +60,8 @@ export default async function OrderPage({ params }: { params: Promise<{ token: s
     include: { tickets: { orderBy: { createdAt: "desc" }, include: { messages: { orderBy: { createdAt: "asc" } } } } },
   });
   if (!order) notFound();
+  // Guthaben-Kauf: eigene Seite (Rücksprung von PayPal/Stripe/BTCPay landet hier)
+  if (isVoucherPurchase(order.productCode)) redirect(`/guthaben/kauf/${token}`);
 
   const product = getProduct(order.productCode);
   const r = JSON.parse(order.recipientJson) as Recipient;
@@ -168,6 +172,17 @@ export default async function OrderPage({ params }: { params: Promise<{ token: s
               {order.paymentProvider === "btcpay" ? "Zur Bitcoin-Rechnung" : order.paymentProvider === "paypal_card" || order.paymentProvider === "stripe" ? "Weiter zur Zahlung" : "Weiter zu PayPal"}
               <ExternalLink className="h-4 w-4 opacity-60 transition duration-300 group-hover:translate-x-0.5" />
             </a>
+          </section>
+        )}
+
+        {/* Storno einer mit Guthaben bezahlten Bestellung: Betrag als neuer Code */}
+        {order.creditCode && (
+          <section className="card animate-fade-up space-y-3 border-jade/50 p-6" style={delay(320)}>
+            <p className="flex items-center gap-2 font-medium text-mint">
+              <Ticket className="h-4 w-4 text-jade" /> Gutschrift: {formatPrice(order.priceCents)} als neuer Guthaben-Code
+            </p>
+            <p className="text-sm text-mint/55">Diese Bestellung wurde storniert. Den Betrag kannst du mit diesem Code wieder einlösen:</p>
+            <CopyField value={order.creditCode} large />
           </section>
         )}
 
@@ -338,7 +353,7 @@ export default async function OrderPage({ params }: { params: Promise<{ token: s
             token={token}
             needsTyping={!hasShipmentData(order)}
             situation={
-              hasShipmentData(order) ? "done" : order.status === "PAID" ? "paid" : order.status === "PENDING_PAYMENT" ? "pending" : "other"
+              hasShipmentData(order) ? "done" : ["PAID", "FAILED"].includes(order.status) && order.paymentProvider === "voucher" ? "paid-voucher" : order.status === "PAID" ? "paid" : order.status === "PENDING_PAYMENT" ? "pending" : "other"
             }
           />
         </section>

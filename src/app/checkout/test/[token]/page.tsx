@@ -7,7 +7,7 @@ import { CheckoutHeader } from "@/components/CheckoutChrome";
 import { delay } from "@/components/ui";
 import { db } from "@/lib/db";
 import { testPaymentEnabled } from "@/lib/payments";
-import { formatPrice, getProduct } from "@/lib/products";
+import { formatPrice, itemName } from "@/lib/products";
 
 export default async function TestCheckout({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
@@ -29,7 +29,7 @@ export default async function TestCheckout({ params }: { params: Promise<{ token
               <Package className="h-7 w-7 text-mint" strokeWidth={1.5} />
             </span>
             <div>
-              <p className="text-sm text-mint/50">{getProduct(order.productCode)?.name}</p>
+              <p className="text-sm text-mint/50">{itemName(order.productCode)}</p>
               <p className="text-4xl font-semibold tracking-tight text-mint">{formatPrice(order.priceCents)}</p>
             </div>
           </div>

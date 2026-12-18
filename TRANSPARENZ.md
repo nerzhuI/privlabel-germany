@@ -104,6 +104,19 @@ es automatisch gelöscht. Es enthält keine IP-Adressen von Besuchern: Auch der 
 Header aus seinen Meldungen. Gespeichert werden IP-Adressen nur bei Anmeldeversuchen am Server selbst (SSH, nicht am
 Shop), damit Angreifer automatisch gesperrt werden können.
 
+## Guthaben-Codes
+
+Wer Guthaben kauft (`/guthaben`, `src/lib/vouchers.ts`), bezahlt einen Code zu 10, 25, 50 oder 100 €, ohne Empfänger und
+ohne E-Mail. Der Kauf ist eine eigene Bestellung, an der die Zahlung hängt; sie wird gelöscht, sobald der Kunde das
+möchte (Knopf auf der Kaufseite), spätestens 14 Tage nach Ausgabe des Codes.
+
+Vom Code selbst speichert die Datenbank nur eine SHA-256-Prüfsumme und den Restbetrag (Tabelle `Voucher`): keine
+Zahlung, keine Bestellung, keine Uhrzeit (nur das Datum, damit unbenutzte Codes nach 3 Jahren gelöscht werden können),
+kein Verlauf. Wird mit einem Code bezahlt, steht an der Bestellung nur die Zahlart „voucher“, nie der Code. Ist das
+Guthaben aufgebraucht, wird die Zeile gelöscht. Dadurch lässt sich aus unseren Daten nicht ablesen, welche Zahlung zu
+welcher Sendung gehört. Grenzen: Der Zahlungsanbieter weiß, dass jemand bei uns Guthaben gekauft hat; wer gleichzeitig
+die Datenbank laufend beobachtet, könnte Abbuchung und neue Bestellung zeitlich zuordnen.
+
 ## Protokoll der Admin-Aktionen
 
 Was im Admin-Bereich passiert, wird dauerhaft protokolliert (`src/lib/audit.ts`): Anmeldungen, Änderungen an Zugängen,

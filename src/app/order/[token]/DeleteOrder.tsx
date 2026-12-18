@@ -4,11 +4,12 @@ import { LoaderCircle, Trash2, TriangleAlert, X } from "lucide-react";
 import { useActionState, useRef, useState } from "react";
 import { deleteOrderByCustomer, type DeleteOrderState } from "@/app/actions";
 
-type Situation = "done" | "paid" | "pending" | "other";
+type Situation = "done" | "paid" | "paid-voucher" | "pending" | "other";
 
 const WARNING: Record<Situation, string> = {
   done: "Label und Sendungsnummer sind danach auch hier weg. Hast du das Label schon heruntergeladen, bleibt es gültig.",
   paid: "Du hast bereits bezahlt, dein Label ist aber noch nicht fertig. Nach dem Löschen können wir deine Zahlung keiner Bestellung mehr zuordnen: kein Label und keine Erstattung.",
+  "paid-voucher": "Du hast mit Guthaben bezahlt, dein Label ist aber noch nicht fertig. Nach dem Löschen bekommst du den Betrag als neuen Guthaben-Code angezeigt. Notier ihn sofort, er wird nur einmal angezeigt.",
   pending: "Zahlst du nach dem Löschen noch, können wir die Zahlung keiner Bestellung mehr zuordnen.",
   other: "Wir können dir danach zu dieser Bestellung nicht mehr helfen.",
 };

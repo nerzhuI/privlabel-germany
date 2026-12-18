@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { Order } from "@prisma/client";
-import { getProduct } from "../products";
+import { itemName } from "../products";
 import type { PaymentProvider } from "./index";
 
 // Stripe Checkout (gehostete Zahlseite bei Stripe, kein Stripe-JavaScript im Shop).
@@ -85,13 +85,13 @@ export const stripeProvider: PaymentProvider = {
         submit_type: "pay",
         client_reference_id: order.id,
         metadata: { order_id: order.id },
-        payment_intent_data: { metadata: { order_id: order.id }, description: "Versandlabel" },
+        payment_intent_data: { metadata: { order_id: order.id }, description: order.productCode.startsWith("GUTHABEN-") ? "Guthaben" : "Versandlabel" },
         // Eingegebene E-Mail vorbelegen, damit der Kunde sie nicht doppelt tippt
         customer_email: order.email ?? undefined,
         line_items: [
           {
             quantity: 1,
-            price_data: { currency: "eur", unit_amount: order.priceCents, product_data: { name: getProduct(order.productCode)?.name ?? "Versandlabel" } },
+            price_data: { currency: "eur", unit_amount: order.priceCents, product_data: { name: itemName(order.productCode) } },
           },
         ],
         // Stripe ersetzt {CHECKOUT_SESSION_ID}; wir verlassen uns trotzdem nur auf die eigene Abfrage
